@@ -1,0 +1,90 @@
+# PDF Studio — Project Progress & Agent Handoff Tracker
+
+> **Purpose:** Give this file to any teammate or AI agent to continue development seamlessly from the exact current state.
+> **Required Reading First:**
+> 1. [CLAUDE.md](./CLAUDE.md) — Single source of truth for rules, design tokens, folder boundaries, SOLID, security, and DoD.
+> 2. [PROMPTS.md](./PROMPTS.md) — Master prompt and Phase 1–10 roadmap.
+> 3. [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) & [docs/DECISIONS.md](./docs/DECISIONS.md) — System architecture, SQLite DDL, non-AGPL engine map, and ADRs.
+> 4. [docs/COMPONENTS.md](./docs/COMPONENTS.md) — Registry of all design-system primitives, patterns, hooks, domain services, and features.
+
+---
+
+## 1. Current Status Overview
+
+| Milestone | Scope | Status | Verification |
+|---|---|---|---|
+| **Prompt 0** | Bootstrap Electron + React + TS strict + Tailwind + tokens + ThemeProvider + 20 primitives + 16 patterns + Storybook + `docs/COMPONENTS.md` | **Done** | Tested + Storybook built |
+| **Prompt 1** | App shell + Read/Edit mode surfaces + all 20+ tool & extra screens (with mock services) | **Done** | Tested in Light & Dark |
+| **Prompt 2** | `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, 25 domain interfaces, 7 registries, `CommandStack`, full Zod IPC contracts | **Done** | Unit + contract tests pass |
+| **Phase 1** | Real PDF Viewer (`pdfjs-dist` worker, Open dialog, drag-drop, OS open-with, recents, virtualized ±2 pages, selectable `TextLayer`, zoom, view modes, thumbnails, outline, search, tabs, split view) | **Done** | Tested (`viewer.test.tsx`, `documentFileService.test.ts`) |
+| **Phase 2** | Read-mode annotations (`pdf-lib` real `/Annots` read/write, screen ↔ PDF coordinate mapping, selection floating toolbar, ink/shapes/stamps/notes/callouts/voice/bookmarks, tags, export, atomic save `Ctrl+S`/`Ctrl+Shift+S`) | **Done** | Tested (`pdfAnnotationService.test.ts`, `annotations.test.tsx`) |
+| **Phase 3** | `ModeController` wiring (`Edit` / `Ctrl+E`, `assertCanRunTool` mode guard, `Save / Save As / Discard / Cancel` unsaved-changes dialog, shared reactive `CommandStack` undo/redo) | **Done** | Tested (`modeController.test.ts`, `AppShell.test.tsx`) |
+| **Phase 4** | Real Edit mode (`PdfEditingService` via `pdf-lib`: text edit with font matching & reflow, insert image, `/Link` annotations, header/footer, watermark, background, crop, organize pages, merge, split, extract) | **Done** | Tested (`pdfEditingService.test.ts`, `editing.test.tsx`) |
+| **Phase 5** | `utilityProcess` workers (`ocrWorker.js`, `convertWorker.js`): Tesseract.js OCR + searchable text layer, convert DOCX/XLSX/MD/HTML/PNG/JPEG -> PDF, export PDF -> DOCX/XLSX/PPTX/HTML/PNG/MD, compress PDF, Electron `BrowserWindow.printToPDF` Web Capture; live progress + cancel | **Done** | Tested (`ocrService.test.ts`, `convertExportService.test.ts`) |
+| **Phase 6** | Forms, Fill & Sign, X.509 certificate signatures (incremental save), AES encryption, true redaction, sanitize, Bates numbering | **Pending** | UI screens scaffolded in `features/forms`, `features/signatures`, `features/security` |
+| **Phase 7** | Review: comment threads, dynamic stamps, compare (text + pixel diff), optional Yjs collaboration | **Pending** | UI screen scaffolded in `features/compare` |
+| **Phase 8** | AI: extraction -> chunking -> local embeddings (`IEmbeddingStore`), Q&A with page + bbox citations, summaries, outlines, multi-doc chat, audio overview; Ollama / cloud `IAiProvider` | **Pending** | UI panel scaffolded in `features/ai` |
+| **Phase 9** | Pro tools: Action Wizard execution (`IActionStep`), accessibility checker + tagging + reading order, PDF/A-X-E preflight (`IPreflightValidator`), print production, calibrated measurement (`IMeasureTool`) | **Pending** | UI screens scaffolded in `features/automation`, `accessibility`, `preflight`, `print`, `measure` |
+| **Phase 10** | Extras + shipping: SQLite (`better-sqlite3`) migration for `FileDocumentRepository`, live flashcards/lookup/citations/table-to-CSV/math-OCR, version history snapshots, plugin sandbox (`IPlugin`), auto-update, crash reporting, code signing, installers (`electron-builder`), Playwright Electron E2E | **Pending** | UI screens scaffolded in `features/flashcards`, `lookup`, `versions`, `plugins`, `settings` |
+
+---
+
+## 2. Verified Baseline (As of Phase 5 Completion)
+
+All commands ran and exited with code `0` after the final Phase 5 edit:
+- `npm run typecheck` (`tsc --noEmit`): **0 errors**
+- `npm run lint` (`eslint .`): **0 errors, 0 warnings**
+- `npm test` (`vitest run`): **15 test files, 46 tests passed**
+- `npm run build` (`electron-vite build`):
+  - `out/main/index.js`
+  - `out/main/workers/ocrWorker.js`
+  - `out/main/workers/convertWorker.js`
+  - `out/preload/index.js`
+  - `out/renderer/index.html` + `out/renderer/assets/pdf.worker.min-*.mjs`
+
+---
+
+## 3. Key Architecture & File Map
+
+### Main Process (`src/main/`)
+- [index.ts](src/main/index.ts): Window creation (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`), strict CSP (`worker-src 'self' blob:;`), OS `open-file` / CLI `argv` / `second-instance` handling.
+- [services/container.ts](src/main/services/container.ts): Main-process DI composition root.
+- [services/documentFileService.ts](src/main/services/documentFileService.ts): PDF inspection, sha256 fingerprint, full & byte-range reads.
+- [services/pdfAnnotationService.ts](src/main/services/pdfAnnotationService.ts): `IAnnotationReader` + `IAnnotationWriter` via `pdf-lib` with atomic saves.
+- [services/pdfEditingService.ts](src/main/services/pdfEditingService.ts): Text edit + font match + reflow, image insert, `/Link`, watermark, header/footer, background, crop, organize, merge, split, extract.
+- [services/ocrService.ts](src/main/services/ocrService.ts): `TesseractOcrEngine` + `OcrJobService` (searchable invisible text layer).
+- [services/convertExportService.ts](src/main/services/convertExportService.ts): Office/image/MD/HTML conversion, DOCX/XLSX/PPTX/HTML/PNG/MD export, and PDF compression.
+- [services/webCaptureService.ts](src/main/services/webCaptureService.ts): Sandboxed hidden `BrowserWindow.printToPDF`.
+- [workers/workerManager.ts](src/main/workers/workerManager.ts): Supervises `utilityProcess.fork` workers (`ocr.worker.ts`, `convert.worker.ts`), streams `worker:progress`, handles `worker:cancel`.
+- [db/documentRepository.ts](src/main/db/documentRepository.ts): Atomic JSON `IDocumentRepository` (`userData/library.json`) — ready to swap for `better-sqlite3` in Phase 10.
+- [ipc/](src/main/ipc/): `theme.ipc.ts`, `app.ipc.ts`, `document.ipc.ts`, `annotation.ipc.ts`, `editing.ipc.ts`, `workers.ipc.ts`.
+
+### Shared (`src/shared/`)
+- [domain/](src/shared/domain/): All 25 segregated interfaces (`IPageRenderer`, `ITextExtractor`, `IAnnotationReader`, `IAnnotationWriter`, `IContentEditor`, `IPageOrganizer`, `IOcrEngine`, `IConverter`, `IExporter`, `IFormEngine`, `ISigner`, `IEncryptor`, `IRedactor`, `ISanitizer`, `IComparer`, `IAiProvider`, `IEmbeddingStore`, `IPreflightValidator`, `IMeasureTool`, `IActionStep`, `IPlugin`, `ICommand`, `IModeController`, `IDocumentRepository`, `ISettingsStore`), `ModeController`, `CommandStack`, `ToolRegistry`, `ShortcutRegistry`, and `BaseRegistry` subclasses.
+- [contracts/](src/shared/contracts/): Zod schemas + `IPC_CHANNELS` + `IPdfStudioApi` (`preload.ts`).
+
+### Renderer (`src/renderer/`)
+- [design-system/](src/renderer/design-system/): `tokens.css`, `tailwind.preset.ts`, `annotationColors.ts`, 22 primitives (`Textarea` & `Progress` added in Prompt 1), 19 patterns (`ScreenState`, `StatusBar`, `ToolWorkspace` added in Prompt 1).
+- [app/AppShell.tsx](src/renderer/app/AppShell.tsx) & [app/ScreenRouter.tsx](src/renderer/app/ScreenRouter.tsx): Main shell, toolbars, sidebars, `CommandPalette`, `ConfirmDialog`, `LookupPopover`, `AnnotationExportDialog`.
+- [features/viewer/](src/renderer/features/viewer/): `pdfjsEngine.ts` (`PDFDataRangeTransport`, 24-page LRU cache, outline, text search), `PdfPageView.tsx` (virtualized ±2 pages + `TextLayer`), `PdfThumbnailItem.tsx`, `ViewerCanvas.tsx`, `ViewerStatusBar.tsx`.
+- [features/annotations/](src/renderer/features/annotations/): `coordinateMapping.ts`, `PdfAnnotationOverlay.tsx`, `SelectionFloatingToolbar.tsx`, `AnnotationToolbar.tsx`, `AnnotationsSidebarPanel.tsx`, `CommentsPanel.tsx`, `AnnotationExportDialog.tsx`.
+- [features/editing/](src/renderer/features/editing/): `PdfEditOverlay.tsx`, `EditToolInspector.tsx`, `EditToolbar.tsx`, `PropertiesPanel.tsx`, `commands.ts`.
+- [features/convert/](src/renderer/features/convert/), [features/ocr/](src/renderer/features/ocr/), [features/organize/](src/renderer/features/organize/): Wired to real Main services & workers.
+
+---
+
+## 4. Handoff Notes & Gotchas for the Next Agent
+
+1. **Always check `CLAUDE.md` & `docs/COMPONENTS.md` first**:
+   - ESLint enforces **named exports only** inside `src/` (except `*.stories.tsx`), **no `any`**, **no `!`**, and strict import boundaries (`design-system` cannot import `features`; `renderer` cannot import `main`).
+   - Use **only semantic Tailwind token classes** (`bg-app`, `bg-panel`, `bg-surface`, `bg-hover`, `bg-canvas`, `text-primary`, `text-secondary`, `text-muted`, `bg-accent`, `text-on-accent`, `border-default`, `border-strong`, `ring-focus`) — never raw colors or `dark:` prefixes.
+   - Register every new reusable component, hook, IPC module, or service in `docs/COMPONENTS.md`.
+2. **Launching Electron in IDE Terminals**:
+   - `npm run dev` runs [scripts/electron-vite.mjs](scripts/electron-vite.mjs), which deletes `ELECTRON_RUN_AS_NODE` so Electron does not boot in Node-only mode when launched from VS Code / IDE terminals.
+   - New `utilityProcess` worker entries must be added to `build.rollupOptions.input` in [electron.vite.config.ts](electron.vite.config.ts).
+3. **`pdf-lib` in Vitest (`jsdom` realm)**:
+   - Node `fs.readFile()` returns a `Buffer` whose `Uint8Array` prototype differs from `jsdom`'s `Uint8Array`. Always copy/wrap via `new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)` before passing bytes to `PDFDocument.load(...)` so both Electron Main and Vitest `jsdom` tests work.
+4. **How to Continue (Next Step = Phase 6)**:
+   - Read `PROMPTS.md` -> **Phase 6**: Forms (`IFormEngine`), Fill & Sign, X.509 certificate signatures (`ISigner` with incremental save), AES encryption (`IEncryptor`), true redaction (`IRedactor`), sanitize (`ISanitizer`), and Bates numbering.
+   - Note on non-AGPL engines (`docs/ARCHITECTURE.md` section 5): prefer MIT/Apache libraries (`pdf-lib`, `node-forge` / `@signpdf/signpdf`, `QPDF` or `PDFium` N-API/WASM) and keep all concrete engines strictly behind the interfaces in `src/shared/domain/` inside `src/main/services/` or `src/main/workers/`.
+   - Update this `progress.md` status table and baseline section after completing each phase!
