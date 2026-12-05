@@ -5,9 +5,9 @@
   "description": "Desktop PDF reader and editor built with Electron, React, TypeScript, and Tailwind CSS",
   "main": "./out/main/index.js",
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "node scripts/electron-vite.mjs dev",
     "build": "electron-vite build",
-    "preview": "electron-vite preview",
+    "preview": "node scripts/electron-vite.mjs preview",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
