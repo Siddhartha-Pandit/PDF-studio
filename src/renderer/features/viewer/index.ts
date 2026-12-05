@@ -1,6 +1,13 @@
 export { mockDocumentService, MockDocumentService } from './services';
-export { useViewerStore, type IViewerStoreState } from './store';
+export { pdfjsEngine, PdfjsEngine, type IPdfOpenSource, type IPdfOpenedMetadata } from './pdfjsEngine';
+export {
+  useViewerStore,
+  type IPendingEncryptedSource,
+  type IViewerStoreState,
+} from './store';
 export { DocumentTabs, type IDocumentTabsProps } from './components/DocumentTabs';
+export { PdfPageView, type IPdfPageViewProps } from './components/PdfPageView';
+export { PdfThumbnailItem, type IPdfThumbnailItemProps } from './components/PdfThumbnailItem';
 export { ViewerCanvas, type IViewerCanvasProps } from './components/ViewerCanvas';
 export {
   ViewerSidebarContent,

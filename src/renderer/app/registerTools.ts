@@ -2,6 +2,7 @@ import type { AppScreenId, IToolDefinition, IToolRegistry } from '@shared/domain
 
 export interface IToolRegistrationCallbacks {
   readonly openScreen: (screen: AppScreenId) => void;
+  readonly openPdfDialog: () => void;
   readonly selectAnnotationTool: (toolId: string) => void;
   readonly selectEditTool: (toolId: string) => void;
   readonly toggleSplitView: () => void;
@@ -244,6 +245,16 @@ export function registerAllTools(
     },
 
     // View & navigation tools
+    {
+      id: 'view.openPdf',
+      label: 'Open PDF...',
+      icon: 'FileText',
+      category: 'view',
+      mode: 'both',
+      shortcut: 'Ctrl+O',
+      description: 'Open a PDF document from disk',
+      run: () => callbacks.openPdfDialog(),
+    },
     {
       id: 'view.reader',
       label: 'Document Viewer',

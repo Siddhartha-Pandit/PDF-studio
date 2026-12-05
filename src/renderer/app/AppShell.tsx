@@ -96,6 +96,10 @@ export function AppShell(): JSX.Element {
     toolRegistry.clear();
     registerAllTools(toolRegistry, {
       openScreen: (screen) => workspace.setActiveScreen(screen),
+      openPdfDialog: () => {
+        workspace.setActiveScreen('viewer');
+        void viewer.openFromDialog();
+      },
       selectAnnotationTool: (toolId) => {
         annotationStore.setActiveTool(toolId as AnnotationType);
         workspace.setActiveScreen('viewer');
@@ -119,6 +123,30 @@ export function AppShell(): JSX.Element {
 
   useEffect(() => modeController.subscribe(setMode), [modeController]);
 
+  // Hydrate recents and handle OS "Open With" file paths on startup & runtime.
+  useEffect(() => {
+    void viewer.refreshRecents();
+    const docBridge = window.pdfStudio?.document;
+    if (!docBridge) {
+      return;
+    }
+
+    void docBridge.consumePendingOpen().then((res) => {
+      if (res.ok && res.value.length > 0) {
+        workspace.setActiveScreen('viewer');
+        for (const path of res.value) {
+          void viewer.openFilePath(path);
+        }
+      }
+    });
+
+    return docBridge.onOpenedFromOs((filePath) => {
+      workspace.setActiveScreen('viewer');
+      void viewer.openFilePath(filePath);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleToggleMode = useCallback(() => {
     if (mode === 'read') {
       modeController.enterEditMode();
@@ -133,6 +161,23 @@ export function AppShell(): JSX.Element {
   }, [mode, modeController, activeTab, workspace]);
 
   useHotkey(shortcutRegistry.get('mode.toggleEdit').currentCombo, handleToggleMode);
+  useHotkey(shortcutRegistry.get('file.open').currentCombo, () => {
+    workspace.setActiveScreen('viewer');
+    void viewer.openFromDialog();
+  });
+  useHotkey(shortcutRegistry.get('view.zoomIn').currentCombo, () => {
+    if (activeTab) {
+      viewer.setZoomPercent(activeTab.zoomPercent + 10);
+    }
+  });
+  useHotkey(shortcutRegistry.get('view.zoomOut').currentCombo, () => {
+    if (activeTab) {
+      viewer.setZoomPercent(activeTab.zoomPercent - 10);
+    }
+  });
+  useHotkey(shortcutRegistry.get('view.zoomReset').currentCombo, () => {
+    viewer.setZoomPercent(100);
+  });
   useHotkey(shortcutRegistry.get('commandPalette.open').currentCombo, () =>
     workspace.setCommandPaletteOpen(true),
   );
@@ -221,9 +266,35 @@ export function AppShell(): JSX.Element {
                   </Menu.Trigger>
                   <Menu.Content align="start">
                     <Menu.Label>{t('app.name')}</Menu.Label>
-                    <Menu.Item onSelect={() => workspace.setActiveScreen('library')}>
-                      Library Home
+                    <Menu.Item
+                      onSelect={() => {
+                        workspace.setActiveScreen('viewer');
+                        void viewer.openFromDialog();
+                      }}
+                    >
+                      Open PDF... <Menu.Shortcut>Ctrl+O</Menu.Shortcut>
                     </Menu.Item>
+                    <Menu.Item onSelect={() => workspace.setActiveScreen('library')}>
+                      Library &amp; Recents
+                    </Menu.Item>
+                    {viewer.recents.length > 0 ? (
+                      <>
+                        <Menu.Separator />
+                        <Menu.Label>Recent PDFs</Menu.Label>
+                        {viewer.recents.slice(0, 5).map((recent) => (
+                          <Menu.Item
+                            key={recent.id}
+                            onSelect={() => {
+                              workspace.setActiveScreen('viewer');
+                              void viewer.openFilePath(recent.filePath);
+                            }}
+                          >
+                            {recent.title}
+                          </Menu.Item>
+                        ))}
+                      </>
+                    ) : null}
+                    <Menu.Separator />
                     <Menu.Item onSelect={() => workspace.setActiveScreen('all-tools')}>
                       All Tools
                     </Menu.Item>

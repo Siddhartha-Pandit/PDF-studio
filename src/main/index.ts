@@ -1,9 +1,53 @@
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { app, BrowserWindow, session } from 'electron';
+import { IPC_CHANNELS } from '@shared/contracts';
 import { registerAllIpc } from './ipc';
 import { createMainContainer } from './services/container';
 
 let cleanupIpc: (() => void) | null = null;
+const pendingOpenPaths: string[] = [];
+
+function extractPdfArgs(argv: readonly string[]): string[] {
+  return argv.filter((arg) => !arg.startsWith('-') && extname(arg).toLowerCase() === '.pdf');
+}
+
+function enqueueOrDispatchOpenPath(filePath: string): void {
+  const existingWindow = BrowserWindow.getAllWindows().find((win) => !win.isDestroyed());
+  if (existingWindow && !existingWindow.webContents.isLoading()) {
+    existingWindow.webContents.send(IPC_CHANNELS.DOCUMENT_OPENED_FROM_OS, filePath);
+    if (existingWindow.isMinimized()) existingWindow.restore();
+    existingWindow.focus();
+    return;
+  }
+  pendingOpenPaths.push(filePath);
+}
+
+for (const initialPdf of extractPdfArgs(process.argv.slice(1))) {
+  pendingOpenPaths.push(initialPdf);
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    for (const pdfPath of extractPdfArgs(commandLine.slice(1))) {
+      enqueueOrDispatchOpenPath(pdfPath);
+    }
+    const win = BrowserWindow.getAllWindows()[0];
+    if (win) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+    }
+  });
+}
+
+app.on('open-file', (event, filePath) => {
+  event.preventDefault();
+  if (extname(filePath).toLowerCase() === '.pdf') {
+    enqueueOrDispatchOpenPath(filePath);
+  }
+});
 
 function createMainWindow(): BrowserWindow {
   const mainWindow = new BrowserWindow({
@@ -59,7 +103,7 @@ function configureContentSecurityPolicy(): void {
       responseHeaders: {
         ...details.responseHeaders,
         'Content-Security-Policy': [
-          `default-src 'self'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self';`,
+          `default-src 'self'; script-src ${scriptSrc}; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connectSrc}; object-src 'none'; base-uri 'self';`,
         ],
       },
     });
@@ -71,7 +115,11 @@ void app.whenReady().then(async () => {
 
   const container = createMainContainer();
   await container.themeService.initialize();
-  cleanupIpc = registerAllIpc(container);
+  cleanupIpc = registerAllIpc(container, () => {
+    const copy = [...pendingOpenPaths];
+    pendingOpenPaths.length = 0;
+    return copy;
+  });
 
   createMainWindow();
 

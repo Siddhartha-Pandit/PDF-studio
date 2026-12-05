@@ -232,7 +232,7 @@ export class MockDocumentService implements IDocumentService {
           rotation: 0,
           paragraphs: [
             'Mock preview content loaded for library item.',
-            'Real PDF.js page rendering will replace this mock service in Phase 1.',
+            'Open a real PDF from disk via File -> Open (Ctrl+O) or drag-and-drop.',
           ],
         },
       ],

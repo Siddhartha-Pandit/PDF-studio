@@ -47,7 +47,7 @@ export function ScreenRouter({
   const { toolRegistry, shortcutRegistry } = useRendererServices();
   const { preference, setTheme } = useTheme();
   const { providerConfig, setProviderConfig } = useAiStore();
-  const { openTab } = useViewerStore();
+  const { recents, openTab, openFilePath, openDroppedFiles, openFromDialog } = useViewerStore();
 
   const backToViewer = (): void => onNavigate('viewer');
 
@@ -76,7 +76,20 @@ export function ScreenRouter({
       return (
         <LibraryScreen
           documentService={mockDocumentService}
+          recents={recents}
           onOpenDocumentId={handleOpenDocument}
+          onOpenFilePath={(filePath) => {
+            onNavigate('viewer');
+            void openFilePath(filePath);
+          }}
+          onOpenFiles={(files) => {
+            onNavigate('viewer');
+            void openDroppedFiles(files);
+          }}
+          onOpenDialog={() => {
+            onNavigate('viewer');
+            void openFromDialog();
+          }}
           onBack={backToViewer}
         />
       );

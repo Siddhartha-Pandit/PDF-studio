@@ -8,6 +8,11 @@ export const IPC_CHANNELS = {
   // Document & Rendering
   DOCUMENT_OPEN_DIALOG: 'document:openDialog',
   DOCUMENT_OPEN_PATH: 'document:openPath',
+  DOCUMENT_READ_BYTES: 'document:readBytes',
+  DOCUMENT_READ_RANGE: 'document:readRange',
+  DOCUMENT_UPDATE_RECENT: 'document:updateRecent',
+  DOCUMENT_CONSUME_PENDING_OPEN: 'document:consumePendingOpen',
+  DOCUMENT_OPENED_FROM_OS: 'document:openedFromOs',
   DOCUMENT_SAVE: 'document:save',
   DOCUMENT_SAVE_AS: 'document:saveAs',
   DOCUMENT_CLOSE: 'document:close',

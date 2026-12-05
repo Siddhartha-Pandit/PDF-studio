@@ -1,22 +1,31 @@
 import { app } from 'electron';
-import type { ISettingsStore } from '@shared/domain';
+import type { IDocumentRepository, ISettingsStore } from '@shared/domain';
+import { FileDocumentRepository } from '@main/db/documentRepository';
+import { DocumentFileService } from './documentFileService';
 import { JsonSettingsStore } from './settingsStore';
 import { ThemeService } from './themeService';
 
 export interface IMainContainer {
   readonly settingsStore: ISettingsStore;
   readonly themeService: ThemeService;
+  readonly documentRepository: IDocumentRepository;
+  readonly documentFileService: DocumentFileService;
 }
 
 /**
  * Main-process composition root (CLAUDE.md section 5).
  */
 export function createMainContainer(): IMainContainer {
-  const settingsStore = new JsonSettingsStore(app.getPath('userData'));
+  const userDataDir = app.getPath('userData');
+  const settingsStore = new JsonSettingsStore(userDataDir);
   const themeService = new ThemeService(settingsStore);
+  const documentRepository = new FileDocumentRepository(userDataDir);
+  const documentFileService = new DocumentFileService();
 
   return {
     settingsStore,
     themeService,
+    documentRepository,
+    documentFileService,
   };
 }

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron';
 import {
   IPC_CHANNELS,
   type IPdfStudioApi,
@@ -23,6 +23,40 @@ const pdfStudioApi: IPdfStudioApi = {
   },
   app: {
     getInfo: () => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_INFO),
+  },
+  document: {
+    openDialog: () => ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_OPEN_DIALOG),
+    openPath: (filePath: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_OPEN_PATH, { filePath }),
+    readBytes: (filePath: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_READ_BYTES, { filePath }),
+    readRange: (filePath: string, offset: number, length: number) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_READ_RANGE, { filePath, offset, length }),
+    listRecent: (limit?: number) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_LIST_RECENT, limit),
+    updateRecentPage: (id: string, currentPage: number, pageCount?: number) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_UPDATE_RECENT, {
+        id,
+        currentPage,
+        pageCount,
+      }),
+    consumePendingOpen: () => ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_CONSUME_PENDING_OPEN),
+    onOpenedFromOs: (listener) => {
+      const handler = (_event: IpcRendererEvent, filePath: string): void => {
+        listener(filePath);
+      };
+      ipcRenderer.on(IPC_CHANNELS.DOCUMENT_OPENED_FROM_OS, handler);
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.DOCUMENT_OPENED_FROM_OS, handler);
+      };
+    },
+    getPathForFile: (file: File) => {
+      try {
+        return webUtils.getPathForFile(file) || null;
+      } catch {
+        return null;
+      }
+    },
   },
 };
 

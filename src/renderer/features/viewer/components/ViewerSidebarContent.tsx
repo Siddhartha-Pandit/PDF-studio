@@ -7,17 +7,18 @@ import {
   Search,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { LeftSidebarSection } from '@shared/domain';
+import type { IOutlineItem, LeftSidebarSection } from '@shared/domain';
 import {
   Badge,
   EmptyState,
   ListItem,
   Panel,
   SearchField,
+  Spinner,
   Switch,
 } from '@renderer/design-system';
-import { mockDocumentService } from '../services';
 import { useViewerStore } from '../store';
+import { PdfThumbnailItem } from './PdfThumbnailItem';
 
 export interface IViewerSidebarContentProps {
   readonly section: LeftSidebarSection;
@@ -46,7 +47,10 @@ export function ViewerSidebarContent({
   const {
     tabs,
     activeTabId,
+    pdfjsSessionIds,
     searchQuery,
+    searchResults,
+    searching,
     setCurrentPage,
     setSearchQuery,
     toggleLayerVisibility,
@@ -66,22 +70,34 @@ export function ViewerSidebarContent({
     );
   }
 
+  const isPdfjsBacked = Boolean(pdfjsSessionIds[activeTab.id]);
+
   switch (section) {
     case 'thumbnails':
       return (
         <>
           <Panel.Header title="Thumbnails" subtitle={`${activeTab.pageCount} pages`} />
           <div className="space-y-2 p-2.5">
-            {activeTab.pages.map((page) => (
-              <ListItem
-                key={page.pageNumber}
-                title={`Page ${page.pageNumber}`}
-                subtitle={page.title}
-                selected={page.pageNumber === activeTab.currentPage}
-                leading={<FileText size={14} />}
-                onClick={() => setCurrentPage(page.pageNumber)}
-              />
-            ))}
+            {activeTab.pages.map((page) =>
+              isPdfjsBacked ? (
+                <PdfThumbnailItem
+                  key={page.pageNumber}
+                  sessionId={activeTab.id}
+                  pageNumber={page.pageNumber}
+                  selected={page.pageNumber === activeTab.currentPage}
+                  onSelect={setCurrentPage}
+                />
+              ) : (
+                <ListItem
+                  key={page.pageNumber}
+                  title={`Page ${page.pageNumber}`}
+                  subtitle={page.title}
+                  selected={page.pageNumber === activeTab.currentPage}
+                  leading={<FileText size={14} />}
+                  onClick={() => setCurrentPage(page.pageNumber)}
+                />
+              ),
+            )}
           </div>
         </>
       );
@@ -89,18 +105,13 @@ export function ViewerSidebarContent({
     case 'outline':
       return (
         <>
-          <Panel.Header title="Outline & Bookmarks" subtitle={`${activeTab.outline.length} items`} />
+          <Panel.Header title="Outline & Bookmarks" subtitle={`${activeTab.outline.length} top items`} />
           <div className="space-y-1 p-2.5">
-            {activeTab.outline.map((item) => (
-              <ListItem
-                key={item.id}
-                title={item.title}
-                subtitle={`Page ${item.pageNumber}`}
-                selected={item.pageNumber === activeTab.currentPage}
-                leading={<Bookmark size={14} />}
-                onClick={() => setCurrentPage(item.pageNumber)}
-              />
-            ))}
+            {activeTab.outline.length === 0 ? (
+              <EmptyState title="No outline" description="This PDF does not include bookmarks." />
+            ) : (
+              renderOutlineNodes(activeTab.outline, activeTab.currentPage, setCurrentPage, 0)
+            )}
           </div>
         </>
       );
@@ -152,28 +163,34 @@ export function ViewerSidebarContent({
         </>
       );
 
-    case 'search': {
-      const hits = mockDocumentService.searchDocument(activeTab, searchQuery);
+    case 'search':
       return (
         <>
-          <Panel.Header title="Search Results" subtitle={`${hits.length} matches`} />
+          <Panel.Header
+            title="Search Results"
+            subtitle={searching ? 'Searching...' : `${searchResults.length} matches`}
+          />
           <div className="space-y-2.5 p-2.5">
             <SearchField
               value={searchQuery}
               onValueChange={setSearchQuery}
               placeholder="Find in document..."
             />
-            {searchQuery.trim().length === 0 ? (
+            {searching ? (
+              <div className="flex items-center justify-center py-6">
+                <Spinner size="sm" tone="accent" />
+              </div>
+            ) : searchQuery.trim().length === 0 ? (
               <EmptyState
                 icon={<Search size={18} />}
                 title="Search document"
-                description="Type a keyword like 'security' or 'mode'."
+                description="Type a keyword to search across all pages."
               />
-            ) : hits.length === 0 ? (
+            ) : searchResults.length === 0 ? (
               <EmptyState title="No matches" description={`Nothing found for "${searchQuery}".`} />
             ) : (
               <div className="space-y-1">
-                {hits.map((hit) => (
+                {searchResults.map((hit) => (
                   <ListItem
                     key={hit.id}
                     title={`Page ${hit.pageNumber}`}
@@ -186,7 +203,6 @@ export function ViewerSidebarContent({
           </div>
         </>
       );
-    }
 
     case 'signatures':
       return (
@@ -207,4 +223,26 @@ export function ViewerSidebarContent({
         </>
       );
   }
+}
+
+function renderOutlineNodes(
+  items: readonly IOutlineItem[],
+  currentPage: number,
+  onSelect: (pageNumber: number) => void,
+  depth: number,
+): ReactNode {
+  return items.map((item) => (
+    <div key={item.id} style={{ paddingLeft: depth * 12 }}>
+      <ListItem
+        title={item.title}
+        subtitle={`Page ${item.pageNumber}`}
+        selected={item.pageNumber === currentPage}
+        leading={<Bookmark size={14} />}
+        onClick={() => onSelect(item.pageNumber)}
+      />
+      {item.children && item.children.length > 0
+        ? renderOutlineNodes(item.children, currentPage, onSelect, depth + 1)
+        : null}
+    </div>
+  ));
 }

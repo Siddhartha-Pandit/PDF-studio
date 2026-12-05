@@ -39,8 +39,11 @@
 |---|---|---|---|---|
 | `JsonSettingsStore` | `src/main/services/settingsStore.ts` | Atomic temp-file + rename JSON persistence in `userData` | `getSettings()`, `updateSettings(patch)` | `new JsonSettingsStore(app.getPath('userData'))` |
 | `ThemeService` | `src/main/services/themeService.ts` | Syncs Electron `nativeTheme` and resolves system theme | `initialize()`, `getState()`, `setPreference(pref)`, `onNativeThemeUpdated(cb)` | `await themeService.setPreference('dark')` |
-| `createMainContainer` | `src/main/services/container.ts` | Main-process dependency injection composition root | `() => { settingsStore, themeService }` | `const container = createMainContainer()` |
+| `createMainContainer` | `src/main/services/container.ts` | Main-process dependency injection composition root | `() => { settingsStore, themeService, documentRepository, documentFileService }` | `const container = createMainContainer()` |
 | `registerThemeIpc` | `src/main/ipc/theme.ipc.ts` | Zod-validated `theme:get` / `theme:set` + `theme:changed` push | `(themeService) => cleanupFn` | `registerThemeIpc(container.themeService)` |
+| `DocumentFileService` | `src/main/services/documentFileService.ts` | Inspects PDFs, computes fingerprints, reads bytes and byte ranges | `inspectPdf(path)`, `readFullBytes(path)`, `readRange(path, offset, len)` | `await documentFileService.inspectPdf(filePath)` |
+| `FileDocumentRepository` | `src/main/db/documentRepository.ts` | Atomic JSON `IDocumentRepository` for recents, library, and versions | `listRecent()`, `getById()`, `upsertDocument()`, `listVersions()` | `await documentRepository.listRecent(15)` |
+| `registerDocumentIpc` | `src/main/ipc/document.ipc.ts` | Zod-validated document open dialog, path, byte-range, recents, OS open-with IPC | `(deps) => cleanupFn` | `registerDocumentIpc(deps)` |
 
 ---
 
@@ -103,7 +106,7 @@
 
 All feature modules expose their public API strictly through `index.ts` and consume mock services behind `src/shared/domain` interfaces:
 
-- `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `useViewerStore`, `mockDocumentService`
+- `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `PdfPageView`, `PdfThumbnailItem`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `pdfjsEngine` (`PdfjsEngine`), `useViewerStore`, `mockDocumentService`
 - `annotations` (`src/renderer/features/annotations/index.ts`): `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `useAnnotationStore`, `mockAnnotationService`
 - `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `PropertiesPanel`
 - `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
