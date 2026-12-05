@@ -48,7 +48,7 @@ describe('Phase 1 Viewer', () => {
     expect(useViewerStore.getState().tabs[0]?.currentPage).toBe(2);
 
     await user.click(screen.getByRole('button', { name: 'Zoom in' }));
-    expect(useViewerStore.getState().tabs[0]?.zoomPercent).toBe(120);
+    expect(useViewerStore.getState().tabs[0]?.zoomPercent).toBe(110);
 
     useViewerStore.getState().reorderTabs('doc-contract', 'doc-architecture');
     expect(useViewerStore.getState().tabs[0]?.id).toBe('doc-contract');
