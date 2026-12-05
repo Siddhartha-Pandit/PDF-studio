@@ -56,16 +56,28 @@ export {
   type UpdateAnnotationInput,
 } from './annotation.contract';
 export {
+  AddLinkInputSchema,
+  ApplyBackgroundInputSchema,
   ApplyHeaderFooterInputSchema,
   ApplyWatermarkInputSchema,
   EditTextInputSchema,
+  ExtractPagesInputSchema,
   InsertImageInputSchema,
   MergeDocumentsInputSchema,
   OrganizePagesInputSchema,
   SetCropBoxInputSchema,
+  SplitDocumentInputSchema,
+  type AddLinkInput,
+  type ApplyBackgroundInput,
+  type ApplyHeaderFooterInput,
+  type ApplyWatermarkInput,
   type EditTextInput,
+  type ExtractPagesInput,
+  type InsertImageInput,
   type MergeDocumentsInput,
   type OrganizePagesInput,
+  type SetCropBoxInput,
+  type SplitDocumentInput,
 } from './editing.contract';
 export {
   CancelJobInputSchema,

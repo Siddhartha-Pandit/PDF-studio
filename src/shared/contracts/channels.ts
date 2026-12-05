@@ -30,12 +30,20 @@ export const IPC_CHANNELS = {
 
   // Editing & Page Organization
   EDIT_TEXT: 'editing:editText',
+  EDIT_ADD_TEXT: 'editing:addText',
   EDIT_INSERT_IMAGE: 'editing:insertImage',
+  EDIT_ADD_LINK: 'editing:addLink',
   EDIT_SET_CROP: 'editing:setCropBox',
   EDIT_WATERMARK: 'editing:applyWatermark',
   EDIT_HEADER_FOOTER: 'editing:applyHeaderFooter',
+  EDIT_BACKGROUND: 'editing:applyBackground',
+  EDIT_PICK_IMAGE: 'editing:pickImage',
+  EDIT_PICK_SAVE_PDF: 'editing:pickSavePdf',
+  EDIT_PICK_DIRECTORY: 'editing:pickDirectory',
   ORGANIZE_PAGES: 'editing:organizePages',
   ORGANIZE_MERGE: 'editing:merge',
+  ORGANIZE_SPLIT: 'editing:split',
+  ORGANIZE_EXTRACT: 'editing:extract',
 
   // Workers (OCR, Convert, Export, Progress)
   WORKER_OCR: 'worker:runOcr',

@@ -63,7 +63,19 @@ export function ScreenRouter({
   const { toolRegistry, shortcutRegistry } = useRendererServices();
   const { preference, setTheme } = useTheme();
   const { providerConfig, setProviderConfig } = useAiStore();
-  const { recents, openTab, openFilePath, openDroppedFiles, openFromDialog } = useViewerStore();
+  const {
+    tabs,
+    activeTabId,
+    pdfjsSessionIds,
+    recents,
+    openTab,
+    openFilePath,
+    openDroppedFiles,
+    openFromDialog,
+  } = useViewerStore();
+
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const isRealPdf = activeTab ? Boolean(pdfjsSessionIds[activeTab.id]) : false;
 
   const backToViewer = (): void => onNavigate('viewer');
 
@@ -115,9 +127,26 @@ export function ScreenRouter({
     case 'all-tools':
       return <AllToolsScreen registry={toolRegistry} onBack={backToViewer} />;
     case 'merge':
-      return <MergeScreen onBack={backToViewer} />;
+      return (
+        <MergeScreen
+          onBack={backToViewer}
+          onOpenMergedFile={(filePath) => {
+            onNavigate('viewer');
+            void openFilePath(filePath);
+          }}
+        />
+      );
     case 'organize':
-      return <OrganizePagesScreen onBack={backToViewer} />;
+      return (
+        <OrganizePagesScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'compare':
       return <CompareScreen onBack={backToViewer} />;
     case 'redact':

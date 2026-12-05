@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AppMode } from '@shared/domain';
 import {
   Badge,
@@ -17,6 +17,7 @@ export interface IPropertiesPanelProps {
   readonly selectedText: string | null;
   readonly currentPage: number;
   readonly pageTitle: string;
+  readonly editInspectorSlot?: ReactNode;
   readonly onRecordEdit?: (label: string, apply: () => void, revert: () => void) => void;
 }
 
@@ -26,6 +27,7 @@ export function PropertiesPanel({
   selectedText,
   currentPage,
   pageTitle,
+  editInspectorSlot,
   onRecordEdit,
 }: IPropertiesPanelProps): JSX.Element {
   const [fontFamily, setFontFamily] = useState('Inter');
@@ -75,6 +77,12 @@ export function PropertiesPanel({
           <p className="mt-1 text-xs font-medium text-primary">Tool: {activeToolLabel}</p>
         ) : null}
       </div>
+
+      {mode === 'edit' && editInspectorSlot ? (
+        <div className="rounded-control border border-accent bg-surface p-2.5">
+          {editInspectorSlot}
+        </div>
+      ) : null}
 
       {selectedText ? (
         <div className="rounded-control border border-default bg-surface p-2.5 text-xs text-secondary">

@@ -105,6 +105,23 @@ const pdfStudioApi: IPdfStudioApi = {
         annotations,
       }),
   },
+  editing: {
+    editText: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_TEXT, input),
+    insertImage: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_INSERT_IMAGE, input),
+    addLink: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_ADD_LINK, input),
+    setCropBox: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_SET_CROP, input),
+    applyWatermark: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_WATERMARK, input),
+    applyHeaderFooter: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_HEADER_FOOTER, input),
+    applyBackground: (input) => ipcRenderer.invoke(IPC_CHANNELS.EDIT_BACKGROUND, input),
+    organizePages: (input) => ipcRenderer.invoke(IPC_CHANNELS.ORGANIZE_PAGES, input),
+    mergeDocuments: (input) => ipcRenderer.invoke(IPC_CHANNELS.ORGANIZE_MERGE, input),
+    splitDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.ORGANIZE_SPLIT, input),
+    extractPages: (input) => ipcRenderer.invoke(IPC_CHANNELS.ORGANIZE_EXTRACT, input),
+    pickImageFile: () => ipcRenderer.invoke(IPC_CHANNELS.EDIT_PICK_IMAGE),
+    pickSavePdf: (defaultName?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.EDIT_PICK_SAVE_PDF, defaultName),
+    pickDirectory: () => ipcRenderer.invoke(IPC_CHANNELS.EDIT_PICK_DIRECTORY),
+  },
 };
 
 contextBridge.exposeInMainWorld('pdfStudio', pdfStudioApi);

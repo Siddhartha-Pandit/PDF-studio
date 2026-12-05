@@ -3,6 +3,7 @@ import type { IDocumentRepository, ISettingsStore } from '@shared/domain';
 import { FileDocumentRepository } from '@main/db/documentRepository';
 import { DocumentFileService } from './documentFileService';
 import { PdfAnnotationService } from './pdfAnnotationService';
+import { PdfEditingService } from './pdfEditingService';
 import { JsonSettingsStore } from './settingsStore';
 import { ThemeService } from './themeService';
 
@@ -12,6 +13,7 @@ export interface IMainContainer {
   readonly documentRepository: IDocumentRepository;
   readonly documentFileService: DocumentFileService;
   readonly pdfAnnotationService: PdfAnnotationService;
+  readonly pdfEditingService: PdfEditingService;
 }
 
 /**
@@ -24,6 +26,7 @@ export function createMainContainer(): IMainContainer {
   const documentRepository = new FileDocumentRepository(userDataDir);
   const documentFileService = new DocumentFileService();
   const pdfAnnotationService = new PdfAnnotationService();
+  const pdfEditingService = new PdfEditingService();
 
   return {
     settingsStore,
@@ -31,5 +34,6 @@ export function createMainContainer(): IMainContainer {
     documentRepository,
     documentFileService,
     pdfAnnotationService,
+    pdfEditingService,
   };
 }

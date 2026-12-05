@@ -58,11 +58,15 @@ import { CommandPalette } from '@renderer/features/command-palette';
 import {
   createContentEditCommand,
   EditToolbar,
+  EditToolInspector,
+  PdfEditOverlay,
   PropertiesPanel,
+  useEditingStore,
 } from '@renderer/features/editing';
 import { LookupPopover } from '@renderer/features/lookup';
 import {
   DocumentTabs,
+  pdfjsEngine,
   ReadAloudBar,
   useViewerStore,
   ViewerSidebarContent,
@@ -95,9 +99,9 @@ export function AppShell(): JSX.Element {
   const workspace = useWorkspaceStore();
   const viewer = useViewerStore();
   const annotationStore = useAnnotationStore();
+  const editingStore = useEditingStore();
 
   const [mode, setMode] = useState<AppMode>(() => modeController.getMode());
-  const [activeEditToolId, setActiveEditToolId] = useState<string | null>(null);
   const [pendingUnsavedAction, setPendingUnsavedAction] = useState<PendingUnsavedAction>(null);
   const [lookupState, setLookupState] = useState<{
     open: boolean;
@@ -133,8 +137,9 @@ export function AppShell(): JSX.Element {
             return;
           }
         }
-        setActiveEditToolId(toolId);
+        editingStore.setActiveToolId(toolId);
         workspace.setActiveScreen('viewer');
+        workspace.setRightPanelSection('properties');
         setToastMessage(`Active edit tool: ${def?.label ?? toolId}`);
       },
       toggleSplitView: () => workspace.toggleSplitView(),
@@ -344,9 +349,33 @@ export function AppShell(): JSX.Element {
 
   const annotateTools = toolRegistry.getByCategory('annotate');
   const editTools = toolRegistry.getByCategory('edit');
-  const activeEditLabel = activeEditToolId
-    ? (toolRegistry.getById(activeEditToolId)?.label ?? null)
+  const activeEditLabel = editingStore.activeToolId
+    ? (toolRegistry.getById(editingStore.activeToolId)?.label ?? null)
     : null;
+
+  const isRealPdf = Boolean(activeTab && viewer.pdfjsSessionIds[activeTab.id]);
+
+  const runRealPdfEdit = useCallback(
+    async (label: string, action: () => Promise<{ ok: true } | { ok: false; error: { message: string } }>) => {
+      if (!activeTab) return;
+      const check = modeController.assertCanExecute({ mode: 'edit' });
+      if (!check.ok) {
+        setToastMessage(check.error.message);
+        return;
+      }
+      editingStore.setBusy(true);
+      const res = await action();
+      editingStore.setBusy(false);
+      if (res.ok) {
+        await viewer.openFilePath(activeTab.filePath);
+        editingStore.setSelectedTarget(null);
+        setToastMessage(`${label} applied to ${activeTab.title}`);
+      } else {
+        setToastMessage(res.error.message);
+      }
+    },
+    [activeTab, editingStore, modeController, viewer],
+  );
 
   const floatingToolbar = viewer.selectedText ? (
     <SelectionFloatingToolbar
@@ -638,7 +667,7 @@ export function AppShell(): JSX.Element {
               mode === 'edit' ? (
                 <EditToolbar
                   tools={editTools}
-                  activeToolId={activeEditToolId}
+                  activeToolId={editingStore.activeToolId}
                   onRunTool={(tool) => void tool.run()}
                 />
               ) : (
@@ -720,23 +749,42 @@ export function AppShell(): JSX.Element {
               );
               viewer.setSelectedText(text, pageNum, pdfRects);
             }}
-            renderPageOverlay={(documentId: string, metrics: IPageMetrics, scale: number) => (
-              <PdfAnnotationOverlay
-                documentId={documentId}
-                pageNumber={metrics.pageNumber}
-                pageMetrics={metrics}
-                scale={scale}
-                annotations={annotationStore.annotations.filter(
-                  (ann) => ann.documentId === documentId && ann.pageNumber === metrics.pageNumber,
-                )}
-                activeTool={mode === 'read' ? annotationStore.activeTool : null}
-                activeColor={annotationStore.activeColor}
-                activeStampLabel={annotationStore.activeStampLabel}
-                selectedAnnotationId={annotationStore.selectedAnnotationId}
-                onSelectAnnotation={annotationStore.setSelectedAnnotationId}
-                onCreateAnnotation={executeAddAnnotation}
-              />
-            )}
+            renderPageOverlay={(documentId: string, metrics: IPageMetrics, scale: number) =>
+              mode === 'edit' ? (
+                <PdfEditOverlay
+                  documentId={documentId}
+                  pageNumber={metrics.pageNumber}
+                  pageMetrics={metrics}
+                  scale={scale}
+                  activeToolId={editingStore.activeToolId}
+                  selectedTarget={editingStore.selectedTarget}
+                  onResolveTextSpans={async (docId, pageNum) => {
+                    const res = await pdfjsEngine.extractTextSpans(docId, pageNum);
+                    return res.ok ? res.value : [];
+                  }}
+                  onSelectTarget={(target) => {
+                    editingStore.setSelectedTarget(target);
+                    workspace.setRightPanelSection('properties');
+                  }}
+                />
+              ) : (
+                <PdfAnnotationOverlay
+                  documentId={documentId}
+                  pageNumber={metrics.pageNumber}
+                  pageMetrics={metrics}
+                  scale={scale}
+                  annotations={annotationStore.annotations.filter(
+                    (ann) => ann.documentId === documentId && ann.pageNumber === metrics.pageNumber,
+                  )}
+                  activeTool={annotationStore.activeTool}
+                  activeColor={annotationStore.activeColor}
+                  activeStampLabel={annotationStore.activeStampLabel}
+                  selectedAnnotationId={annotationStore.selectedAnnotationId}
+                  onSelectAnnotation={annotationStore.setSelectedAnnotationId}
+                  onCreateAnnotation={executeAddAnnotation}
+                />
+              )
+            }
           />
 
           {!workspace.focusMode &&
@@ -771,6 +819,140 @@ export function AppShell(): JSX.Element {
                     currentPage={activeTab?.currentPage ?? 1}
                     pageTitle={
                       activeTab?.pages[activeTab.currentPage - 1]?.title ?? 'No page'
+                    }
+                    editInspectorSlot={
+                      editingStore.activeToolId ? (
+                        <EditToolInspector
+                          activeToolId={editingStore.activeToolId}
+                          selectedTarget={editingStore.selectedTarget}
+                          currentPage={activeTab?.currentPage ?? 1}
+                          hasRealPdf={isRealPdf}
+                          busy={editingStore.busy}
+                          onApplyTextEdit={({
+                            text,
+                            fontFamily,
+                            fontSizePt,
+                            boxWidthPt,
+                            coverOriginal,
+                          }) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            const target = editingStore.selectedTarget;
+                            const bbox = target
+                              ? { ...target.bbox, width: boxWidthPt }
+                              : { x: 72, y: 660, width: boxWidthPt, height: 24 };
+                            void runRealPdfEdit('Text edit', () =>
+                              bridge.editText({
+                                documentId: activeTab.id,
+                                filePath: activeTab.filePath,
+                                pageNumber: target?.pageNumber ?? activeTab.currentPage,
+                                blockId: target?.blockId ?? `block-${Date.now()}`,
+                                nextText: text,
+                                fontFamily,
+                                fontSizePt,
+                                bbox,
+                                coverOriginal,
+                              }),
+                            );
+                          }}
+                          onApplyImage={(opacity) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            const target = editingStore.selectedTarget;
+                            void (async () => {
+                              const picked = await bridge.pickImageFile();
+                              if (!picked.ok || !picked.value) return;
+                              await runRealPdfEdit('Insert image', () =>
+                                bridge.insertImage({
+                                  documentId: activeTab.id,
+                                  filePath: activeTab.filePath,
+                                  pageNumber: target?.pageNumber ?? activeTab.currentPage,
+                                  imagePath: picked.value ?? '',
+                                  bbox: target?.bbox ?? { x: 72, y: 500, width: 180, height: 120 },
+                                  opacity,
+                                }),
+                              );
+                            })();
+                          }}
+                          onApplyLink={({ url, page }) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            const target = editingStore.selectedTarget;
+                            void runRealPdfEdit('Add link', () =>
+                              bridge.addLink({
+                                documentId: activeTab.id,
+                                filePath: activeTab.filePath,
+                                pageNumber: target?.pageNumber ?? activeTab.currentPage,
+                                bbox: target?.bbox ?? { x: 72, y: 680, width: 160, height: 20 },
+                                targetUrl: url,
+                                targetPage: page,
+                              }),
+                            );
+                          }}
+                          onApplyHeaderFooter={({ headerLeft, headerRight, footerCenter }) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            void runRealPdfEdit('Header/Footer', () =>
+                              bridge.applyHeaderFooter({
+                                documentId: activeTab.id,
+                                filePath: activeTab.filePath,
+                                headerLeft,
+                                headerRight,
+                                footerCenter,
+                              }),
+                            );
+                          }}
+                          onApplyWatermark={({ text, opacity, rotationDeg, pageRange }) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            void runRealPdfEdit('Watermark', () =>
+                              bridge.applyWatermark({
+                                documentId: activeTab.id,
+                                filePath: activeTab.filePath,
+                                text,
+                                opacity,
+                                rotationDeg,
+                                pageRange: pageRange || undefined,
+                              }),
+                            );
+                          }}
+                          onApplyBackground={({ colorHex, opacity, pageRange }) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            void runRealPdfEdit('Background', () =>
+                              bridge.applyBackground({
+                                documentId: activeTab.id,
+                                filePath: activeTab.filePath,
+                                colorHex,
+                                opacity,
+                                pageRange: pageRange || undefined,
+                              }),
+                            );
+                          }}
+                          onApplyCrop={({ marginPt, applyToAll }) => {
+                            const bridge = window.pdfStudio?.editing;
+                            if (!bridge || !activeTab) return;
+                            const curPage = activeTab.pages[activeTab.currentPage - 1];
+                            const w = curPage?.widthPt ?? 612;
+                            const h = curPage?.heightPt ?? 792;
+                            const target = editingStore.selectedTarget;
+                            void runRealPdfEdit('Crop box', () =>
+                              bridge.setCropBox({
+                                documentId: activeTab.id,
+                                filePath: activeTab.filePath,
+                                pageNumber: target?.pageNumber ?? activeTab.currentPage,
+                                cropBox: target?.bbox ?? {
+                                  x: marginPt,
+                                  y: marginPt,
+                                  width: Math.max(72, w - marginPt * 2),
+                                  height: Math.max(72, h - marginPt * 2),
+                                },
+                                applyToAllPages: applyToAll,
+                              }),
+                            );
+                          }}
+                        />
+                      ) : undefined
                     }
                     onRecordEdit={(label, apply, revert) =>
                       executeEditCommand(label, apply, revert, 'edit.property')

@@ -8,6 +8,19 @@ import type {
 } from '@shared/domain';
 import type { AppInfoPayload } from './app.contract';
 import type { OpenedDocumentDescriptor } from './document.contract';
+import type {
+  AddLinkInput,
+  ApplyBackgroundInput,
+  ApplyHeaderFooterInput,
+  ApplyWatermarkInput,
+  EditTextInput,
+  ExtractPagesInput,
+  InsertImageInput,
+  MergeDocumentsInput,
+  OrganizePagesInput,
+  SetCropBoxInput,
+  SplitDocumentInput,
+} from './editing.contract';
 import type { ThemeStatePayload } from './theme.contract';
 
 export interface IPdfStudioApi {
@@ -68,5 +81,21 @@ export interface IPdfStudioApi {
       format: AnnotationExportFormat,
       annotations?: readonly IAnnotationGeometry[],
     ): Promise<Result<string, IAppError>>;
+  };
+  readonly editing: {
+    editText(input: EditTextInput): Promise<Result<string, IAppError>>;
+    insertImage(input: InsertImageInput): Promise<Result<string, IAppError>>;
+    addLink(input: AddLinkInput): Promise<Result<string, IAppError>>;
+    setCropBox(input: SetCropBoxInput): Promise<Result<string, IAppError>>;
+    applyWatermark(input: ApplyWatermarkInput): Promise<Result<string, IAppError>>;
+    applyHeaderFooter(input: ApplyHeaderFooterInput): Promise<Result<string, IAppError>>;
+    applyBackground(input: ApplyBackgroundInput): Promise<Result<string, IAppError>>;
+    organizePages(input: OrganizePagesInput): Promise<Result<string, IAppError>>;
+    mergeDocuments(input: MergeDocumentsInput): Promise<Result<string, IAppError>>;
+    splitDocument(input: SplitDocumentInput): Promise<Result<readonly string[], IAppError>>;
+    extractPages(input: ExtractPagesInput): Promise<Result<string, IAppError>>;
+    pickImageFile(): Promise<Result<string | null, IAppError>>;
+    pickSavePdf(defaultName?: string): Promise<Result<string | null, IAppError>>;
+    pickDirectory(): Promise<Result<string | null, IAppError>>;
   };
 }

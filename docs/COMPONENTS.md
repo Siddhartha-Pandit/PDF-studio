@@ -48,6 +48,8 @@
 | `registerDocumentIpc` | `src/main/ipc/document.ipc.ts` | Zod-validated document open dialog, path, byte-range, recents, OS open-with IPC | `(deps) => cleanupFn` | `registerDocumentIpc(deps)` |
 | `PdfAnnotationService` | `src/main/services/pdfAnnotationService.ts` | Reads/writes real PDF `/Annots` via `pdf-lib` with atomic `temp -> rename` save | `loadFromPdfFile()`, `readAnnotations()`, `createAnnotation()`, `saveAnnotationsToFile()` | `await pdfAnnotationService.saveAnnotationsToFile(...)` |
 | `registerAnnotationIpc` | `src/main/ipc/annotation.ipc.ts` | Zod-validated `annotation:*` and `document:save` / `document:saveAs` IPC | `(annotationService) => cleanupFn` | `registerAnnotationIpc(container.pdfAnnotationService)` |
+| `PdfEditingService` | `src/main/services/pdfEditingService.ts` | Real PDF text edit/reflow, image insert, links, watermark, header/footer, background, crop, merge, split, extract, organize (`pdf-lib`) | `editText()`, `insertImage()`, `addLink()`, `setCropBox()`, `applyWatermark()`, `applyHeaderFooter()`, `applyBackground()`, `organizePages()`, `mergeDocuments()`, `splitDocument()`, `extractPages()` | `await pdfEditingService.applyWatermark(input)` |
+| `registerEditingIpc` | `src/main/ipc/editing.ipc.ts` | Zod-validated `editing:*` and file/dir picker IPC handlers | `(editingService) => cleanupFn` | `registerEditingIpc(container.pdfEditingService)` |
 
 ---
 
@@ -112,7 +114,7 @@ All feature modules expose their public API strictly through `index.ts` and cons
 
 - `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `PdfPageView`, `PdfThumbnailItem`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `pdfjsEngine` (`PdfjsEngine`), `useViewerStore`, `mockDocumentService`
 - `annotations` (`src/renderer/features/annotations/index.ts`): `PdfAnnotationOverlay`, `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `screenPointToPdfPoint`, `pdfPointToScreenPoint`, `screenRectToPdfRect`, `pdfRectToScreenRect`, `domSelectionToScreenRects`, `useAnnotationStore`, `mockAnnotationService`
-- `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `PropertiesPanel`, `createContentEditCommand`
+- `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `EditToolInspector`, `PdfEditOverlay`, `PropertiesPanel`, `useEditingStore`, `createContentEditCommand`
 - `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
 - `ai` (`src/renderer/features/ai/index.ts`): `AiAssistantPanel`, `useAiStore`, `mockAiAssistantService`
 - `tools` (`src/renderer/features/tools/index.ts`): `AllToolsScreen` (rendered from `ToolRegistry`)

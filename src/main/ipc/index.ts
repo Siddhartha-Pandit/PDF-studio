@@ -2,6 +2,7 @@ import type { IMainContainer } from '@main/services/container';
 import { registerAnnotationIpc } from './annotation.ipc';
 import { registerAppIpc } from './app.ipc';
 import { registerDocumentIpc } from './document.ipc';
+import { registerEditingIpc } from './editing.ipc';
 import { registerThemeIpc } from './theme.ipc';
 
 export function registerAllIpc(
@@ -17,6 +18,7 @@ export function registerAllIpc(
       consumePendingPaths,
     }),
     registerAnnotationIpc(container.pdfAnnotationService),
+    registerEditingIpc(container.pdfEditingService),
   ];
 
   return () => {
