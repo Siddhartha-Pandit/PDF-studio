@@ -1,36 +1,86 @@
 import { Minimize2 } from 'lucide-react';
 import { useState } from 'react';
+import type { IDocumentTab } from '@shared/domain';
 import {
   Badge,
   Button,
   Panel,
   Progress,
+  ProgressDialog,
   PropertyRow,
   Select,
   Switch,
   ToolWorkspace,
 } from '@renderer/design-system';
+import { useWorkerJob } from '@renderer/lib';
 
 export interface IOptimizeScreenProps {
+  readonly activeTab: IDocumentTab | null;
+  readonly isRealPdf: boolean;
   readonly onBack: () => void;
 }
 
-export function OptimizeScreen({ onBack }: IOptimizeScreenProps): JSX.Element {
-  const [preset, setPreset] = useState('balanced');
+export function OptimizeScreen({
+  activeTab,
+  isRealPdf,
+  onBack,
+}: IOptimizeScreenProps): JSX.Element {
+  const [preset, setPreset] = useState<'screen' | 'balanced' | 'print'>('balanced');
   const [stripMeta, setStripMeta] = useState(true);
-  const [optimized, setOptimized] = useState(false);
+  const [resultSummary, setResultSummary] = useState<string | null>(null);
+  const [savingsPercent, setSavingsPercent] = useState<number>(0);
+  const workerJob = useWorkerJob();
+
+  const handleCompress = async (): Promise<void> => {
+    const workerBridge = window.pdfStudio?.worker;
+    const editingBridge = window.pdfStudio?.editing;
+    if (!isRealPdf || !activeTab || !workerBridge || !editingBridge) {
+      setSavingsPercent(72);
+      setResultSummary('Sample compression: 2.4 MB -> 680 KB (-72%)');
+      return;
+    }
+
+    const out = await editingBridge.pickSavePdf(`Compressed_${activeTab.title}`);
+    if (!out.ok || !out.value) return;
+
+    const res = await workerJob.run('Compressing PDF object streams...', (jobId) =>
+      workerBridge.compressPdf({
+        jobId,
+        documentId: activeTab.id,
+        filePath: activeTab.filePath,
+        outputPath: out.value ?? '',
+        preset,
+        stripMetadata: stripMeta,
+      }),
+    );
+
+    if (!res) return;
+    if (res.ok) {
+      const origKb = Math.max(1, Math.round(res.value.originalBytes / 1024));
+      const compKb = Math.max(1, Math.round(res.value.compressedBytes / 1024));
+      const pct = Math.max(
+        0,
+        Math.round(((res.value.originalBytes - res.value.compressedBytes) / Math.max(1, res.value.originalBytes)) * 100),
+      );
+      setSavingsPercent(pct);
+      setResultSummary(`Saved to ${res.value.outputPath} (${origKb} KB -> ${compKb} KB, -${pct}%)`);
+    } else {
+      setResultSummary(res.error.message);
+    }
+  };
 
   return (
     <ToolWorkspace
       title="Optimize & Compress"
-      subtitle="Shrink PDF size via image downsampling and stream compression"
+      subtitle="Shrink PDF size via object stream compression and metadata cleanup"
       onBack={onBack}
       actions={
         <Button
           size="sm"
           variant="primary"
+          disabled={workerJob.running}
           leadingIcon={<Minimize2 size={14} />}
-          onClick={() => setOptimized(true)}
+          onClick={() => void handleCompress()}
         >
           Compress PDF
         </Button>
@@ -40,7 +90,10 @@ export function OptimizeScreen({ onBack }: IOptimizeScreenProps): JSX.Element {
         <PropertyRow
           label="Compression Preset"
           control={
-            <Select value={preset} onValueChange={setPreset}>
+            <Select
+              value={preset}
+              onValueChange={(v) => setPreset(v as 'screen' | 'balanced' | 'print')}
+            >
               <Select.Trigger aria-label="Compression Preset" size="sm" className="w-44">
                 <Select.Value />
               </Select.Trigger>
@@ -64,13 +117,23 @@ export function OptimizeScreen({ onBack }: IOptimizeScreenProps): JSX.Element {
           }
         />
         <div className="space-y-1.5 rounded-control border border-default bg-panel p-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span>Estimated size reduction</span>
-            <Badge variant={optimized ? 'accent' : 'neutral'}>2.4 MB -&gt; 680 KB (-72%)</Badge>
+          <div className="flex items-center justify-between gap-2">
+            <span>Compression status</span>
+            <Badge variant={resultSummary ? 'accent' : 'neutral'}>
+              {resultSummary ?? 'Ready to compress'}
+            </Badge>
           </div>
-          <Progress value={optimized ? 100 : 72} size="sm" label="Estimated savings" />
+          <Progress value={savingsPercent} size="sm" label="Compression savings" />
         </div>
       </Panel>
+
+      <ProgressDialog
+        open={workerJob.running}
+        title="Compressing PDF"
+        message={workerJob.message}
+        progress={workerJob.percent}
+        onCancel={() => void workerJob.cancel()}
+      />
     </ToolWorkspace>
   );
 }

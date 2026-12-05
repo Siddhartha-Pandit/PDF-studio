@@ -5,6 +5,7 @@ import { registerAllIpc } from './ipc';
 import { createMainContainer } from './services/container';
 
 let cleanupIpc: (() => void) | null = null;
+let shutdownWorkers: (() => void) | null = null;
 const pendingOpenPaths: string[] = [];
 
 function extractPdfArgs(argv: readonly string[]): string[] {
@@ -115,6 +116,7 @@ void app.whenReady().then(async () => {
 
   const container = createMainContainer();
   await container.themeService.initialize();
+  shutdownWorkers = () => container.workerManager.shutdownAll();
   cleanupIpc = registerAllIpc(container, () => {
     const copy = [...pendingOpenPaths];
     pendingOpenPaths.length = 0;
@@ -132,6 +134,7 @@ void app.whenReady().then(async () => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
+    shutdownWorkers?.();
     cleanupIpc?.();
     app.quit();
   }

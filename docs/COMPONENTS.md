@@ -17,6 +17,7 @@
 | `useCommandStack` | `src/renderer/lib/useCommandStack.ts` | Subscribes to shared `CommandStack` undo/redo snapshot | `(stack: CommandStack) => { canUndo, canRedo, undoLabel, redoLabel, undoCount, redoCount }` | `const stackState = useCommandStack(commandStack)` |
 | `useHotkey` | `src/renderer/lib/useHotkey.ts` | Normalized keyboard shortcut listener | `(combo: string, handler: (e: KeyboardEvent) => void, options?) => void` | `useHotkey('Ctrl+E', toggleMode)` |
 | `useResizeObserver` | `src/renderer/lib/useResizeObserver.ts` | Tracks element width/height | `(ref: RefObject<T \| null>) => { width, height }` | `const size = useResizeObserver(containerRef)` |
+| `useWorkerJob` | `src/renderer/lib/useWorkerJob.ts` | Manages worker progress subscription + cancellation for long jobs | `{ running, percent, message, error, run(msg, fn), cancel() }` | `const job = useWorkerJob()` |
 
 ---
 
@@ -50,6 +51,11 @@
 | `registerAnnotationIpc` | `src/main/ipc/annotation.ipc.ts` | Zod-validated `annotation:*` and `document:save` / `document:saveAs` IPC | `(annotationService) => cleanupFn` | `registerAnnotationIpc(container.pdfAnnotationService)` |
 | `PdfEditingService` | `src/main/services/pdfEditingService.ts` | Real PDF text edit/reflow, image insert, links, watermark, header/footer, background, crop, merge, split, extract, organize (`pdf-lib`) | `editText()`, `insertImage()`, `addLink()`, `setCropBox()`, `applyWatermark()`, `applyHeaderFooter()`, `applyBackground()`, `organizePages()`, `mergeDocuments()`, `splitDocument()`, `extractPages()` | `await pdfEditingService.applyWatermark(input)` |
 | `registerEditingIpc` | `src/main/ipc/editing.ipc.ts` | Zod-validated `editing:*` and file/dir picker IPC handlers | `(editingService) => cleanupFn` | `registerEditingIpc(container.pdfEditingService)` |
+| `OcrJobService` / `TesseractOcrEngine` | `src/main/services/ocrService.ts` | Tesseract.js `IOcrEngine` + searchable text layer embedding (`pdf-lib`) | `recognizePage()`, `runOcrJob(input, onProgress, isCancelled)` | `await ocrJobService.runOcrJob(...)` |
+| `ConvertExportService` | `src/main/services/convertExportService.ts` | Convert Office/images/MD/HTML -> PDF, export PDF -> DOCX/XLSX/PPTX/HTML/PNG/MD, compress PDF | `convertToPdf()`, `exportPdf()`, `compressPdf()` | `await convertExportService.exportPdf(...)` |
+| `WebCaptureService` | `src/main/services/webCaptureService.ts` | Hidden sandboxed `BrowserWindow.printToPDF` for URLs/HTML | `captureToPdf(input, onProgress, isCancelled)`, `cancel(jobId)` | `await webCaptureService.captureToPdf(...)` |
+| `WorkerManager` | `src/main/workers/workerManager.ts` | Forks and cancels `utilityProcess` workers (`ocrWorker.js`, `convertWorker.js`) | `runInUtilityWorker()`, `cancelJob(jobId)`, `shutdownAll()` | `await workerManager.runInUtilityWorker(...)` |
+| `registerWorkersIpc` | `src/main/ipc/workers.ipc.ts` | Zod-validated `worker:*` IPC handlers and progress broadcasts | `(deps) => cleanupFn` | `registerWorkersIpc(deps)` |
 
 ---
 
@@ -125,7 +131,7 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `forms` (`src/renderer/features/forms/index.ts`): `FormBuilderScreen`
 - `signatures` (`src/renderer/features/signatures/index.ts`): `FillSignScreen`, `RequestSignaturesScreen`
 - `ocr` (`src/renderer/features/ocr/index.ts`): `OcrScreen`
-- `convert` (`src/renderer/features/convert/index.ts`): `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`
+- `convert` (`src/renderer/features/convert/index.ts`): `ConvertToPdfScreen`, `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`, `renderTabPagesToPng`
 - `automation` (`src/renderer/features/automation/index.ts`): `ActionWizardScreen`
 - `accessibility` (`src/renderer/features/accessibility/index.ts`): `AccessibilityScreen`
 - `preflight` (`src/renderer/features/preflight/index.ts`): `PreflightScreen`

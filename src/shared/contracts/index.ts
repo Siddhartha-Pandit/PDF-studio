@@ -81,12 +81,24 @@ export {
 } from './editing.contract';
 export {
   CancelJobInputSchema,
+  CompressPdfInputSchema,
+  CompressResultSchema,
   ConvertToPdfInputSchema,
+  ExportPageTextSchema,
   ExportPdfInputSchema,
+  OcrPageImageSchema,
+  OcrSummarySchema,
   RunOcrInputSchema,
+  WebCaptureInputSchema,
+  type CompressPdfInput,
+  type CompressResultPayload,
   type ConvertToPdfInput,
+  type ExportPageTextPayload,
   type ExportPdfInput,
+  type OcrPageImagePayload,
+  type OcrSummaryPayload,
   type RunOcrInput,
+  type WebCaptureInput,
 } from './workers.contract';
 export {
   AddFormFieldInputSchema,

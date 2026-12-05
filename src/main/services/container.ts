@@ -1,11 +1,13 @@
 import { app } from 'electron';
 import type { IDocumentRepository, ISettingsStore } from '@shared/domain';
 import { FileDocumentRepository } from '@main/db/documentRepository';
+import { WorkerManager } from '@main/workers/workerManager';
 import { DocumentFileService } from './documentFileService';
 import { PdfAnnotationService } from './pdfAnnotationService';
 import { PdfEditingService } from './pdfEditingService';
 import { JsonSettingsStore } from './settingsStore';
 import { ThemeService } from './themeService';
+import { WebCaptureService } from './webCaptureService';
 
 export interface IMainContainer {
   readonly settingsStore: ISettingsStore;
@@ -14,6 +16,8 @@ export interface IMainContainer {
   readonly documentFileService: DocumentFileService;
   readonly pdfAnnotationService: PdfAnnotationService;
   readonly pdfEditingService: PdfEditingService;
+  readonly workerManager: WorkerManager;
+  readonly webCaptureService: WebCaptureService;
 }
 
 /**
@@ -27,6 +31,8 @@ export function createMainContainer(): IMainContainer {
   const documentFileService = new DocumentFileService();
   const pdfAnnotationService = new PdfAnnotationService();
   const pdfEditingService = new PdfEditingService();
+  const workerManager = new WorkerManager();
+  const webCaptureService = new WebCaptureService();
 
   return {
     settingsStore,
@@ -35,5 +41,7 @@ export function createMainContainer(): IMainContainer {
     documentFileService,
     pdfAnnotationService,
     pdfEditingService,
+    workerManager,
+    webCaptureService,
   };
 }

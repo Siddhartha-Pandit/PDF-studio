@@ -12,6 +12,7 @@ export type AppScreenId =
   | 'protect'
   | 'optimize'
   | 'ocr'
+  | 'convert-to-pdf'
   | 'export'
   | 'web-capture'
   | 'portfolio'

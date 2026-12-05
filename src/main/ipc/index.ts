@@ -4,6 +4,7 @@ import { registerAppIpc } from './app.ipc';
 import { registerDocumentIpc } from './document.ipc';
 import { registerEditingIpc } from './editing.ipc';
 import { registerThemeIpc } from './theme.ipc';
+import { registerWorkersIpc } from './workers.ipc';
 
 export function registerAllIpc(
   container: IMainContainer,
@@ -19,6 +20,10 @@ export function registerAllIpc(
     }),
     registerAnnotationIpc(container.pdfAnnotationService),
     registerEditingIpc(container.pdfEditingService),
+    registerWorkersIpc({
+      workerManager: container.workerManager,
+      webCaptureService: container.webCaptureService,
+    }),
   ];
 
   return () => {

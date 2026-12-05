@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'ele
 import {
   IPC_CHANNELS,
   type IPdfStudioApi,
+  type JobProgressPayload,
   type ThemeStatePayload,
 } from '@shared/contracts';
 import type {
@@ -121,6 +122,26 @@ const pdfStudioApi: IPdfStudioApi = {
     pickSavePdf: (defaultName?: string) =>
       ipcRenderer.invoke(IPC_CHANNELS.EDIT_PICK_SAVE_PDF, defaultName),
     pickDirectory: () => ipcRenderer.invoke(IPC_CHANNELS.EDIT_PICK_DIRECTORY),
+  },
+  worker: {
+    runOcr: (input) => ipcRenderer.invoke(IPC_CHANNELS.WORKER_OCR, input),
+    convertToPdf: (input) => ipcRenderer.invoke(IPC_CHANNELS.WORKER_CONVERT, input),
+    exportPdf: (input) => ipcRenderer.invoke(IPC_CHANNELS.WORKER_EXPORT, input),
+    compressPdf: (input) => ipcRenderer.invoke(IPC_CHANNELS.WORKER_COMPRESS, input),
+    webCapture: (input) => ipcRenderer.invoke(IPC_CHANNELS.WORKER_WEB_CAPTURE, input),
+    cancelJob: (jobId: string) => ipcRenderer.invoke(IPC_CHANNELS.WORKER_CANCEL, { jobId }),
+    pickConvertSource: () => ipcRenderer.invoke(IPC_CHANNELS.WORKER_PICK_CONVERT_SOURCE),
+    pickExportPath: (format: string, defaultStem?: string) =>
+      ipcRenderer.invoke(IPC_CHANNELS.WORKER_PICK_EXPORT_PATH, format, defaultStem),
+    onProgress: (listener) => {
+      const handler = (_event: IpcRendererEvent, progress: JobProgressPayload): void => {
+        listener(progress);
+      };
+      ipcRenderer.on(IPC_CHANNELS.WORKER_PROGRESS, handler);
+      return () => {
+        ipcRenderer.removeListener(IPC_CHANNELS.WORKER_PROGRESS, handler);
+      };
+    },
   },
 };
 

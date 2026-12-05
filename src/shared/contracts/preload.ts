@@ -8,6 +8,16 @@ import type {
 } from '@shared/domain';
 import type { AppInfoPayload } from './app.contract';
 import type { OpenedDocumentDescriptor } from './document.contract';
+import type { JobProgressPayload } from './common.contract';
+import type {
+  CompressPdfInput,
+  CompressResultPayload,
+  ConvertToPdfInput,
+  ExportPdfInput,
+  OcrSummaryPayload,
+  RunOcrInput,
+  WebCaptureInput,
+} from './workers.contract';
 import type {
   AddLinkInput,
   ApplyBackgroundInput,
@@ -97,5 +107,16 @@ export interface IPdfStudioApi {
     pickImageFile(): Promise<Result<string | null, IAppError>>;
     pickSavePdf(defaultName?: string): Promise<Result<string | null, IAppError>>;
     pickDirectory(): Promise<Result<string | null, IAppError>>;
+  };
+  readonly worker: {
+    runOcr(input: RunOcrInput): Promise<Result<OcrSummaryPayload, IAppError>>;
+    convertToPdf(input: ConvertToPdfInput): Promise<Result<string, IAppError>>;
+    exportPdf(input: ExportPdfInput): Promise<Result<string, IAppError>>;
+    compressPdf(input: CompressPdfInput): Promise<Result<CompressResultPayload, IAppError>>;
+    webCapture(input: WebCaptureInput): Promise<Result<string, IAppError>>;
+    cancelJob(jobId: string): Promise<Result<void, IAppError>>;
+    pickConvertSource(): Promise<Result<string | null, IAppError>>;
+    pickExportPath(format: string, defaultStem?: string): Promise<Result<string | null, IAppError>>;
+    onProgress(listener: (progress: JobProgressPayload) => void): () => void;
   };
 }

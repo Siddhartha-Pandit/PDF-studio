@@ -394,6 +394,15 @@ export function registerAllTools(
       run: () => callbacks.openScreen('ocr'),
     },
     {
+      id: 'convert.toPdf',
+      label: 'Convert to PDF',
+      icon: 'FileText',
+      category: 'convert',
+      mode: 'both',
+      description: 'Create PDFs from Word, Excel, images, HTML, or Markdown',
+      run: () => callbacks.openScreen('convert-to-pdf'),
+    },
+    {
       id: 'convert.export',
       label: 'Export PDF',
       icon: 'FileOutput',

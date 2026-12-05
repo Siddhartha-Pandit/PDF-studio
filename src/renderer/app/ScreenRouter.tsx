@@ -6,6 +6,7 @@ import { useAiStore } from '@renderer/features/ai';
 import { ActionWizardScreen } from '@renderer/features/automation';
 import { CompareScreen } from '@renderer/features/compare';
 import {
+  ConvertToPdfScreen,
   ExportScreen,
   OptimizeScreen,
   PortfolioScreen,
@@ -160,13 +161,52 @@ export function ScreenRouter({
     case 'request-signatures':
       return <RequestSignaturesScreen onBack={backToViewer} />;
     case 'ocr':
-      return <OcrScreen onBack={backToViewer} />;
+      return (
+        <OcrScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
+    case 'convert-to-pdf':
+      return (
+        <ConvertToPdfScreen
+          onBack={backToViewer}
+          onOpenConvertedFile={(filePath) => {
+            onNavigate('viewer');
+            void openFilePath(filePath);
+          }}
+        />
+      );
     case 'optimize':
-      return <OptimizeScreen onBack={backToViewer} />;
+      return (
+        <OptimizeScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onBack={backToViewer}
+        />
+      );
     case 'export':
-      return <ExportScreen onBack={backToViewer} />;
+      return (
+        <ExportScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onBack={backToViewer}
+        />
+      );
     case 'web-capture':
-      return <WebCaptureScreen onBack={backToViewer} />;
+      return (
+        <WebCaptureScreen
+          onBack={backToViewer}
+          onOpenCapturedFile={(filePath) => {
+            onNavigate('viewer');
+            void openFilePath(filePath);
+          }}
+        />
+      );
     case 'portfolio':
       return <PortfolioScreen onBack={backToViewer} />;
     case 'action-wizard':

@@ -45,10 +45,14 @@ export const IPC_CHANNELS = {
   ORGANIZE_SPLIT: 'editing:split',
   ORGANIZE_EXTRACT: 'editing:extract',
 
-  // Workers (OCR, Convert, Export, Progress)
+  // Workers (OCR, Convert, Export, Compress, Web Capture, Progress)
   WORKER_OCR: 'worker:runOcr',
   WORKER_CONVERT: 'worker:convert',
   WORKER_EXPORT: 'worker:export',
+  WORKER_COMPRESS: 'worker:compress',
+  WORKER_WEB_CAPTURE: 'worker:webCapture',
+  WORKER_PICK_CONVERT_SOURCE: 'worker:pickConvertSource',
+  WORKER_PICK_EXPORT_PATH: 'worker:pickExportPath',
   WORKER_PROGRESS: 'worker:progress',
   WORKER_CANCEL: 'worker:cancel',
 

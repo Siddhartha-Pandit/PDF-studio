@@ -15,6 +15,8 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/main/index.ts'),
+          'workers/ocrWorker': resolve(__dirname, 'src/main/workers/ocr.worker.ts'),
+          'workers/convertWorker': resolve(__dirname, 'src/main/workers/convert.worker.ts'),
         },
       },
     },
