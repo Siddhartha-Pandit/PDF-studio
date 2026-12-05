@@ -11,6 +11,12 @@
 
 ## 1. Current Status Overview
 
+### Progress Summary (Done vs Pending)
+- **Overall Roadmap (13 milestones: Prompts 0–2 + Phases 1–10):** **8 Done (~62%)** | **5 Pending (~38%)**
+- **Implementation Phases (Phases 1–10):** **5 of 10 Done (50%)** | **5 of 10 Pending (50%)**
+- **Done:** Prompt 0 (Bootstrap & Design System), Prompt 1 (All UI Screens), Prompt 2 (Architecture & Contracts), Phase 1 (Viewer), Phase 2 (Read-Mode Annotations & Save), Phase 3 (ModeController & Shared Undo/Redo), Phase 4 (Edit Mode & Organize/Merge/Split/Extract), Phase 5 (OCR, Convert, Export, Compress, Web Capture Workers)
+- **Pending:** Phase 6 (Forms, Signatures & Security), Phase 7 (Review & Compare), Phase 8 (AI Pipeline), Phase 9 (Pro Tools), Phase 10 (Extras, SQLite & Shipping)
+
 | Milestone | Scope | Status | Verification |
 |---|---|---|---|
 | **Prompt 0** | Bootstrap Electron + React + TS strict + Tailwind + tokens + ThemeProvider + 20 primitives + 16 patterns + Storybook + `docs/COMPONENTS.md` | **Done** | Tested + Storybook built |
