@@ -87,6 +87,25 @@ describe('ModeController', () => {
 
     unsub();
   });
+
+  it('guards edit-mode tools in Read mode via assertCanRunTool', () => {
+    const controller = new ModeController();
+    const editTool = { mode: 'edit' as const, label: 'Edit Text' };
+    const bothTool = { mode: 'both' as const, label: 'Highlight' };
+
+    expect(controller.canRunTool(bothTool)).toBe(true);
+    expect(controller.canRunTool(editTool)).toBe(false);
+
+    const blocked = controller.assertCanRunTool(editTool);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.error.code).toBe('MODE_VIOLATION');
+    }
+
+    controller.enterEditMode();
+    expect(controller.canRunTool(editTool)).toBe(true);
+    expect(controller.assertCanRunTool(editTool).ok).toBe(true);
+  });
 });
 
 describe('ToolRegistry', () => {

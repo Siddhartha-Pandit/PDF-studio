@@ -17,6 +17,7 @@ export interface IPropertiesPanelProps {
   readonly selectedText: string | null;
   readonly currentPage: number;
   readonly pageTitle: string;
+  readonly onRecordEdit?: (label: string, apply: () => void, revert: () => void) => void;
 }
 
 export function PropertiesPanel({
@@ -25,11 +26,38 @@ export function PropertiesPanel({
   selectedText,
   currentPage,
   pageTitle,
+  onRecordEdit,
 }: IPropertiesPanelProps): JSX.Element {
   const [fontFamily, setFontFamily] = useState('Inter');
   const [fontSize, setFontSize] = useState('14');
   const [opacity, setOpacity] = useState([100]);
   const [lockAspect, setLockAspect] = useState(true);
+
+  const changeFontFamily = (next: string): void => {
+    const prev = fontFamily;
+    if (onRecordEdit) {
+      onRecordEdit(
+        `Font family -> ${next}`,
+        () => setFontFamily(next),
+        () => setFontFamily(prev),
+      );
+      return;
+    }
+    setFontFamily(next);
+  };
+
+  const changeLockAspect = (next: boolean): void => {
+    const prev = lockAspect;
+    if (onRecordEdit) {
+      onRecordEdit(
+        `Lock aspect -> ${next ? 'On' : 'Off'}`,
+        () => setLockAspect(next),
+        () => setLockAspect(prev),
+      );
+      return;
+    }
+    setLockAspect(next);
+  };
 
   return (
     <div className="space-y-3 p-3">
@@ -67,7 +95,7 @@ export function PropertiesPanel({
         <PropertyRow
           label="Font Family"
           control={
-            <Select value={fontFamily} onValueChange={setFontFamily} disabled={mode === 'read'}>
+            <Select value={fontFamily} onValueChange={changeFontFamily} disabled={mode === 'read'}>
               <Select.Trigger aria-label="Font Family" size="sm" className="w-28">
                 <Select.Value />
               </Select.Trigger>
@@ -112,7 +140,7 @@ export function PropertiesPanel({
               checked={lockAspect}
               disabled={mode === 'read'}
               aria-label="Lock Aspect Ratio"
-              onCheckedChange={setLockAspect}
+              onCheckedChange={changeLockAspect}
             />
           }
         />

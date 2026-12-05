@@ -36,6 +36,7 @@ export interface IViewerCanvasProps {
   readonly onToggleSplitView: () => void;
   readonly onOpenLibrary: () => void;
   readonly onOpenAllTools: () => void;
+  readonly onMarkEdited?: () => void;
   readonly floatingToolbar?: ReactNode;
   readonly onCaptureTextSelection?: (
     text: string,
@@ -59,6 +60,7 @@ export function ViewerCanvas({
   onToggleSplitView,
   onOpenLibrary,
   onOpenAllTools,
+  onMarkEdited,
   floatingToolbar,
   onCaptureTextSelection,
   renderPageOverlay,
@@ -234,7 +236,11 @@ export function ViewerCanvas({
               Select Sample Text
             </Button>
           ) : (
-            <Button size="sm" variant="ghost" onClick={() => setDirty(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => (onMarkEdited ? onMarkEdited() : setDirty(true))}
+            >
               Mark Edited
             </Button>
           )}

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import {
+  CommandStack,
   ModeController,
   shortcutRegistry,
   toolRegistry,
@@ -13,6 +14,7 @@ import { ThemeProvider } from './ThemeProvider';
 
 export interface IRendererServices {
   readonly modeController: IModeController;
+  readonly commandStack: CommandStack;
   readonly toolRegistry: IToolRegistry;
   readonly shortcutRegistry: ShortcutRegistry;
 }
@@ -37,15 +39,18 @@ export interface IAppProvidersProps {
  * Renderer composition root (CLAUDE.md section 5).
  */
 export function AppProviders({ children, services }: IAppProvidersProps): JSX.Element {
-  const resolvedServices = useMemo<IRendererServices>(
-    () =>
-      services ?? {
-        modeController: new ModeController(),
-        toolRegistry,
-        shortcutRegistry,
-      },
-    [services],
-  );
+  const resolvedServices = useMemo<IRendererServices>(() => {
+    if (services) {
+      return services;
+    }
+    const modeController = new ModeController();
+    return {
+      modeController,
+      commandStack: new CommandStack(modeController),
+      toolRegistry,
+      shortcutRegistry,
+    };
+  }, [services]);
 
   return (
     <QueryClientProvider client={queryClient}>

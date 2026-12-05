@@ -1,5 +1,6 @@
 import type { ICommand } from './command';
 import { err, ok, type IAppError, type Result } from './result';
+import type { IToolDefinition } from './toolRegistry';
 
 export type AppMode = 'read' | 'edit';
 
@@ -14,6 +15,8 @@ export interface IModeController {
   getMode(): AppMode;
   canExecute(command: Pick<ICommand, 'mode'>): boolean;
   assertCanExecute(command: Pick<ICommand, 'mode'>): Result<void, IAppError>;
+  canRunTool(tool: Pick<IToolDefinition, 'mode'>): boolean;
+  assertCanRunTool(tool: Pick<IToolDefinition, 'mode' | 'label'>): Result<void, IAppError>;
   executeCommand<T>(command: ICommand<T>): Promise<Result<T, IAppError>>;
   enterEditMode(): AppMode;
   exitEditMode(options?: IModeExitOptions): Promise<Result<AppMode, IAppError>>;
@@ -44,6 +47,25 @@ export class ModeController implements IModeController {
       return err({
         code: 'MODE_VIOLATION',
         message: 'Edit commands are not allowed while in Read mode.',
+      });
+    }
+    return ok(undefined);
+  }
+
+  public canRunTool(tool: Pick<IToolDefinition, 'mode'>): boolean {
+    if (this.mode === 'read' && tool.mode === 'edit') {
+      return false;
+    }
+    return true;
+  }
+
+  public assertCanRunTool(
+    tool: Pick<IToolDefinition, 'mode' | 'label'>,
+  ): Result<void, IAppError> {
+    if (!this.canRunTool(tool)) {
+      return err({
+        code: 'MODE_VIOLATION',
+        message: `"${tool.label}" requires Edit mode. Press Ctrl+E or click Edit to switch modes.`,
       });
     }
     return ok(undefined);

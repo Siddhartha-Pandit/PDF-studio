@@ -23,7 +23,7 @@ describe.each(['light', 'dark'] as const)('AppShell in %s theme', (theme) => {
     });
   });
 
-  it('starts in Read mode, shows floating selection toolbar, and toggles Edit mode', async () => {
+  it('starts in Read mode, shows floating selection toolbar, and toggles Edit mode with Save/Save As/Discard/Cancel', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -39,30 +39,48 @@ describe.each(['light', 'dark'] as const)('AppShell in %s theme', (theme) => {
     expect(screen.getByRole('button', { name: 'Highlight yellow' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ask AI' })).toBeInTheDocument();
 
-    // Enter Edit mode -> Edit button becomes Done Editing & Edit toolbar renders from registry
-    await user.click(screen.getByRole('button', { name: 'Edit' }));
+    // Enter Edit mode via Ctrl+E -> Edit button becomes Done Editing & Edit toolbar renders from registry
+    await user.keyboard('{Control>}e{/Control}');
     expect(screen.getByRole('button', { name: 'Done Editing' })).toBeInTheDocument();
     expect(screen.getByText('Editing')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Text' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Watermark' })).toBeInTheDocument();
 
-    // Mark dirty then attempt exit -> ConfirmDialog appears
+    // Mark dirty via shared CommandStack -> Undo button enables and can undo/redo
     await user.click(screen.getByRole('button', { name: 'Mark Edited' }));
+    const undoBtn = screen.getByRole('button', { name: 'Undo' });
+    expect(undoBtn).toBeEnabled();
+    await user.click(undoBtn);
+    expect(screen.getByRole('button', { name: 'Redo' })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: 'Redo' }));
+
+    // Attempt exit while dirty -> Save / Save As / Discard / Cancel dialog appears
     await user.click(screen.getByRole('button', { name: 'Done Editing' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save As' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
   });
 
-  it('opens Command Palette with Ctrl+K and navigates to All Tools and Redact', async () => {
+  it('enforces ModeController guard on edit tools in Read mode and opens Command Palette with Ctrl+K', async () => {
     const user = userEvent.setup();
     render(<App />);
 
+    // Try running an Edit-only tool via Ctrl+K while in Read mode -> blocked by ModeController
     await user.keyboard('{Control>}k{/Control}');
     const searchInput = screen.getByPlaceholderText('Type a command or tool name...');
-    expect(searchInput).toBeInTheDocument();
+    await user.type(searchInput, 'Watermark');
+    await user.click(screen.getByRole('button', { name: /Watermark/i }));
+    expect(screen.getByText(/requires Edit mode/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
 
-    await user.type(searchInput, 'All Tools');
+    // Navigate to All Tools and Redact via Ctrl+K
+    await user.keyboard('{Control>}k{/Control}');
+    const searchInput2 = screen.getByPlaceholderText('Type a command or tool name...');
+    await user.type(searchInput2, 'All Tools');
     await user.click(screen.getByRole('button', { name: /All Tools/i }));
 
     expect(screen.getByRole('heading', { level: 1, name: 'All Tools' })).toBeInTheDocument();

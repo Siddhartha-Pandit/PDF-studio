@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { IToolDefinition, IToolRegistry } from '@shared/domain';
+import type { AppMode, IToolDefinition, IToolRegistry } from '@shared/domain';
 import {
   Badge,
   Dialog,
@@ -14,6 +14,7 @@ export interface ICommandPaletteProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly registry: IToolRegistry;
+  readonly currentMode?: AppMode;
 }
 
 /**
@@ -23,6 +24,7 @@ export function CommandPalette({
   open,
   onOpenChange,
   registry,
+  currentMode = 'read',
 }: ICommandPaletteProps): JSX.Element {
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
@@ -93,6 +95,9 @@ export function CommandPalette({
                 leading={renderToolIcon(tool.icon, 16)}
                 trailing={
                   <div className="flex items-center gap-1.5">
+                    {tool.mode === 'edit' && currentMode === 'read' ? (
+                      <Badge variant="outline">Requires Edit</Badge>
+                    ) : null}
                     <Badge variant="neutral">{tool.category}</Badge>
                     {tool.shortcut ? <Kbd>{tool.shortcut}</Kbd> : null}
                   </div>

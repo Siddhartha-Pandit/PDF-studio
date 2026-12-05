@@ -33,6 +33,7 @@ export interface IScreenRouterProps {
   readonly splitView: boolean;
   readonly onNavigate: (screen: AppScreenId) => void;
   readonly onToggleSplitView: () => void;
+  readonly onMarkEdited?: () => void;
   readonly floatingToolbar: ReactNode;
   readonly onCaptureTextSelection?: (
     text: string,
@@ -54,6 +55,7 @@ export function ScreenRouter({
   splitView,
   onNavigate,
   onToggleSplitView,
+  onMarkEdited,
   floatingToolbar,
   onCaptureTextSelection,
   renderPageOverlay,
@@ -83,6 +85,7 @@ export function ScreenRouter({
           onToggleSplitView={onToggleSplitView}
           onOpenLibrary={() => onNavigate('library')}
           onOpenAllTools={() => onNavigate('all-tools')}
+          onMarkEdited={onMarkEdited}
           floatingToolbar={floatingToolbar}
           onCaptureTextSelection={onCaptureTextSelection}
           renderPageOverlay={renderPageOverlay}

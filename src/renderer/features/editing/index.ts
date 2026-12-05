@@ -1,3 +1,4 @@
+export { createContentEditCommand } from './commands';
 export { EditToolbar, type IEditToolbarProps } from './components/EditToolbar';
 export {
   PropertiesPanel,

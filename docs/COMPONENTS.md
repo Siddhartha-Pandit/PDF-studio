@@ -14,6 +14,7 @@
 | `cn` | `src/renderer/lib/cn.ts` | Merges conditional classes + resolves Tailwind conflicts | `(...inputs: ClassValue[]) => string` | `cn('px-2', isActive && 'bg-accent')` |
 | `t` | `src/renderer/lib/i18n.ts` | Translation lookup helper | `(key: string, params?: Record<string, string \| number>) => string` | `t('app.mode.read')` |
 | `useDisclosure` | `src/renderer/lib/useDisclosure.ts` | Open/close state for modals, popovers, panels | `(initialOpen?: boolean) => { isOpen, open, close, toggle, setOpen }` | `const dialog = useDisclosure()` |
+| `useCommandStack` | `src/renderer/lib/useCommandStack.ts` | Subscribes to shared `CommandStack` undo/redo snapshot | `(stack: CommandStack) => { canUndo, canRedo, undoLabel, redoLabel, undoCount, redoCount }` | `const stackState = useCommandStack(commandStack)` |
 | `useHotkey` | `src/renderer/lib/useHotkey.ts` | Normalized keyboard shortcut listener | `(combo: string, handler: (e: KeyboardEvent) => void, options?) => void` | `useHotkey('Ctrl+E', toggleMode)` |
 | `useResizeObserver` | `src/renderer/lib/useResizeObserver.ts` | Tracks element width/height | `(ref: RefObject<T \| null>) => { width, height }` | `const size = useResizeObserver(containerRef)` |
 
@@ -24,8 +25,9 @@
 | Name | Path | Purpose | API / Props | Example |
 |---|---|---|---|---|
 | `ThemeProvider` / `useTheme` | `src/renderer/app/providers/ThemeProvider.tsx` | Light / Dark / System theme, sets `data-theme` on `<html>`, syncs Electron `nativeTheme` via IPC, persists choice | `{ preference, resolvedTheme, setTheme }` | `const { resolvedTheme, setTheme } = useTheme()` |
-| `AppProviders` / `useRendererServices` | `src/renderer/app/providers/AppProviders.tsx` | Renderer composition root (TanStack Query, ThemeProvider, TooltipProvider, core services) | `{ modeController, toolRegistry, shortcutRegistry }` | `<AppProviders><App /></AppProviders>` |
-| `ModeController` | `src/shared/domain/modeController.ts` | Enforces Read/Edit mode boundaries in core logic | `getMode()`, `canExecute(cmd)`, `executeCommand(cmd)`, `enterEditMode()`, `exitEditMode(opts)`, `subscribe(fn)` | `await modeController.executeCommand(cmd)` |
+| `AppProviders` / `useRendererServices` | `src/renderer/app/providers/AppProviders.tsx` | Renderer composition root (TanStack Query, ThemeProvider, TooltipProvider, core services) | `{ modeController, commandStack, toolRegistry, shortcutRegistry }` | `<AppProviders><App /></AppProviders>` |
+| `ModeController` | `src/shared/domain/modeController.ts` | Enforces Read/Edit mode boundaries for commands and tools | `getMode()`, `canExecute(cmd)`, `assertCanRunTool(tool)`, `executeCommand(cmd)`, `enterEditMode()`, `exitEditMode(opts)` | `await modeController.executeCommand(cmd)` |
+| `CommandStack` | `src/shared/domain/commandStack.ts` | Shared undo/redo stack enforcing `ModeController` | `execute(cmd)`, `undo()`, `redo()`, `getSnapshot()`, `subscribe(fn)` | `await commandStack.undo()` |
 | `ToolRegistry` / `toolRegistry` | `src/shared/domain/toolRegistry.ts` | Single data-driven registry for all tools (starts with empty categories) | `register(tool)`, `unregister(id)`, `getById(id)`, `getByCategory(cat)`, `getCategories()`, `getAll()` | `toolRegistry.register(myTool)` |
 | `ShortcutRegistry` / `shortcutRegistry` | `src/shared/domain/shortcuts.ts` | Centralized customizable keyboard shortcuts map | `get(id)`, `getAll()`, `setBinding(id, combo)`, `reset(id?)` | `shortcutRegistry.get('mode.toggleEdit')` |
 | `ICommand` | `src/shared/domain/command.ts` | Undoable command contract tagged with `'annotate' \| 'edit'` mode | `execute()`, `undo()`, `serialize()`, `mode` | `implements ICommand` |
@@ -110,7 +112,7 @@ All feature modules expose their public API strictly through `index.ts` and cons
 
 - `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `PdfPageView`, `PdfThumbnailItem`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `pdfjsEngine` (`PdfjsEngine`), `useViewerStore`, `mockDocumentService`
 - `annotations` (`src/renderer/features/annotations/index.ts`): `PdfAnnotationOverlay`, `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `screenPointToPdfPoint`, `pdfPointToScreenPoint`, `screenRectToPdfRect`, `pdfRectToScreenRect`, `domSelectionToScreenRects`, `useAnnotationStore`, `mockAnnotationService`
-- `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `PropertiesPanel`
+- `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `PropertiesPanel`, `createContentEditCommand`
 - `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
 - `ai` (`src/renderer/features/ai/index.ts`): `AiAssistantPanel`, `useAiStore`, `mockAiAssistantService`
 - `tools` (`src/renderer/features/tools/index.ts`): `AllToolsScreen` (rendered from `ToolRegistry`)

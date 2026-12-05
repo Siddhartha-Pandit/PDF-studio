@@ -4,7 +4,11 @@ export {
   type ICommand,
   type ISerializedCommand,
 } from './command';
-export { CommandStack } from './commandStack';
+export {
+  CommandStack,
+  type CommandStackListener,
+  type ICommandStackSnapshot,
+} from './commandStack';
 export {
   ModeController,
   type AppMode,

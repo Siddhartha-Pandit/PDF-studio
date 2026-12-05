@@ -10,22 +10,23 @@ import {
   PanelLeft,
   PanelRight,
   Paperclip,
+  Redo2,
   Save,
   Search,
   Share2,
   Sun,
+  Undo2,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  CommandStack,
-  type AnnotationType,
-  type AppMode,
-  type IAnnotationGeometry,
-  type IBoundingBox,
-  type IPageMetrics,
-  type LeftSidebarSection,
-  type RightPanelSection,
-  type ThemePreference,
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  AnnotationType,
+  AppMode,
+  IAnnotationGeometry,
+  IBoundingBox,
+  IPageMetrics,
+  LeftSidebarSection,
+  RightPanelSection,
+  ThemePreference,
 } from '@shared/domain';
 import {
   Button,
@@ -41,7 +42,7 @@ import {
   Tooltip,
   type ISidebarRailItem,
 } from '@renderer/design-system';
-import { t, useHotkey } from '@renderer/lib';
+import { t, useCommandStack, useHotkey } from '@renderer/lib';
 import { AiAssistantPanel } from '@renderer/features/ai';
 import {
   AnnotationExportDialog,
@@ -54,7 +55,11 @@ import {
   useAnnotationStore,
 } from '@renderer/features/annotations';
 import { CommandPalette } from '@renderer/features/command-palette';
-import { EditToolbar, PropertiesPanel } from '@renderer/features/editing';
+import {
+  createContentEditCommand,
+  EditToolbar,
+  PropertiesPanel,
+} from '@renderer/features/editing';
 import { LookupPopover } from '@renderer/features/lookup';
 import {
   DocumentTabs,
@@ -78,8 +83,14 @@ const RAIL_ITEMS: readonly ISidebarRailItem[] = [
   { id: 'signatures', label: 'Signatures', icon: <FileCheck size={16} /> },
 ];
 
+type PendingUnsavedAction =
+  | { readonly type: 'exit-edit' }
+  | { readonly type: 'close-tab'; readonly tabId: string }
+  | null;
+
 export function AppShell(): JSX.Element {
-  const { modeController, toolRegistry, shortcutRegistry } = useRendererServices();
+  const { modeController, commandStack, toolRegistry, shortcutRegistry } = useRendererServices();
+  const stackState = useCommandStack(commandStack);
   const { preference, resolvedTheme, setTheme } = useTheme();
   const workspace = useWorkspaceStore();
   const viewer = useViewerStore();
@@ -87,6 +98,7 @@ export function AppShell(): JSX.Element {
 
   const [mode, setMode] = useState<AppMode>(() => modeController.getMode());
   const [activeEditToolId, setActiveEditToolId] = useState<string | null>(null);
+  const [pendingUnsavedAction, setPendingUnsavedAction] = useState<PendingUnsavedAction>(null);
   const [lookupState, setLookupState] = useState<{
     open: boolean;
     term: string;
@@ -94,7 +106,6 @@ export function AppShell(): JSX.Element {
   }>({ open: false, term: '', tab: 'define' });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toolsRegisteredRef = useRef(false);
-  const commandStack = useMemo(() => new CommandStack(modeController), [modeController]);
 
   const activeTab = viewer.tabs.find((tab) => tab.id === viewer.activeTabId) ?? null;
 
@@ -114,9 +125,17 @@ export function AppShell(): JSX.Element {
         setToastMessage(`Selected annotation tool: ${toolId}`);
       },
       selectEditTool: (toolId) => {
+        const def = toolRegistry.getById(toolId);
+        if (def) {
+          const check = modeController.assertCanRunTool(def);
+          if (!check.ok) {
+            setToastMessage(check.error.message);
+            return;
+          }
+        }
         setActiveEditToolId(toolId);
         workspace.setActiveScreen('viewer');
-        setToastMessage(`Active edit tool: ${toolId}`);
+        setToastMessage(`Active edit tool: ${def?.label ?? toolId}`);
       },
       toggleSplitView: () => workspace.toggleSplitView(),
       toggleFocusMode: () => workspace.toggleFocusMode(),
@@ -170,11 +189,64 @@ export function AppShell(): JSX.Element {
       return;
     }
     if (activeTab?.dirty) {
+      setPendingUnsavedAction({ type: 'exit-edit' });
       workspace.setUnsavedDialogOpen(true);
       return;
     }
     void modeController.exitEditMode({ hasUnsavedChanges: false });
   }, [mode, modeController, activeTab, workspace]);
+
+  const handleCloseTab = useCallback(
+    (tabId: string) => {
+      const targetTab = viewer.tabs.find((t) => t.id === tabId);
+      if (targetTab?.dirty) {
+        viewer.setActiveTab(tabId);
+        setPendingUnsavedAction({ type: 'close-tab', tabId });
+        workspace.setUnsavedDialogOpen(true);
+        return;
+      }
+      viewer.closeTab(tabId);
+    },
+    [viewer, workspace],
+  );
+
+  const handleUndo = useCallback(async () => {
+    const res = await commandStack.undo();
+    if (!res.ok) {
+      setToastMessage(res.error.message);
+    }
+  }, [commandStack]);
+
+  const handleRedo = useCallback(async () => {
+    const res = await commandStack.redo();
+    if (!res.ok) {
+      setToastMessage(res.error.message);
+    }
+  }, [commandStack]);
+
+  const executeEditCommand = useCallback(
+    (label: string, apply: () => void, revert: () => void, type = 'edit.content') => {
+      const wasDirty = activeTab?.dirty ?? false;
+      const cmd = createContentEditCommand({
+        label,
+        type,
+        apply: () => {
+          apply();
+          viewer.setDirty(true);
+        },
+        revert: () => {
+          revert();
+          viewer.setDirty(wasDirty);
+        },
+      });
+      void commandStack.execute(cmd).then((res) => {
+        if (!res.ok) {
+          setToastMessage(res.error.message);
+        }
+      });
+    },
+    [activeTab?.dirty, commandStack, viewer],
+  );
 
   const executeAddAnnotation = useCallback(
     (item: Omit<IAnnotationGeometry, 'id' | 'createdAt'>) => {
@@ -188,36 +260,44 @@ export function AppShell(): JSX.Element {
     [annotationStore, commandStack, activeTab, viewer],
   );
 
-  const handleSavePdf = useCallback(async () => {
-    if (!activeTab) return;
+  const handleSavePdf = useCallback(async (): Promise<boolean> => {
+    if (!activeTab) return false;
     const bridge = window.pdfStudio?.document;
     const docAnnots = annotationStore.annotations.filter((a) => a.documentId === activeTab.id);
     if (!bridge || !viewer.pdfjsSessionIds[activeTab.id]) {
       viewer.setDirty(false);
       setToastMessage('Sample annotations saved in session');
-      return;
+      return true;
     }
     const res = await bridge.saveAnnotations(activeTab.id, activeTab.filePath, docAnnots);
     if (res.ok) {
       viewer.setDirty(false);
       setToastMessage(`Saved PDF annotations to ${activeTab.title}`);
-    } else {
-      setToastMessage(res.error.message);
+      return true;
     }
+    setToastMessage(res.error.message);
+    return false;
   }, [activeTab, annotationStore.annotations, viewer]);
 
-  const handleSavePdfAs = useCallback(async () => {
-    if (!activeTab) return;
+  const handleSavePdfAs = useCallback(async (): Promise<boolean> => {
+    if (!activeTab) return false;
     const bridge = window.pdfStudio?.document;
-    if (!bridge || !viewer.pdfjsSessionIds[activeTab.id]) return;
+    if (!bridge || !viewer.pdfjsSessionIds[activeTab.id]) {
+      viewer.setDirty(false);
+      setToastMessage('Saved sample copy (mock)');
+      return true;
+    }
     const docAnnots = annotationStore.annotations.filter((a) => a.documentId === activeTab.id);
     const res = await bridge.saveAnnotationsAs(activeTab.id, activeTab.filePath, docAnnots);
     if (res.ok && res.value) {
       viewer.updateActiveTabFilePath(res.value);
       setToastMessage(`Saved copy to ${res.value}`);
-    } else if (!res.ok) {
+      return true;
+    }
+    if (!res.ok) {
       setToastMessage(res.error.message);
     }
+    return false;
   }, [activeTab, annotationStore.annotations, viewer]);
 
   useHotkey(shortcutRegistry.get('mode.toggleEdit').currentCombo, handleToggleMode);
@@ -228,10 +308,10 @@ export function AppShell(): JSX.Element {
     void handleSavePdfAs();
   });
   useHotkey(shortcutRegistry.get('edit.undo').currentCombo, () => {
-    void commandStack.undo();
+    void handleUndo();
   });
   useHotkey(shortcutRegistry.get('edit.redo').currentCombo, () => {
-    void commandStack.redo();
+    void handleRedo();
   });
   useHotkey(shortcutRegistry.get('file.open').currentCombo, () => {
     workspace.setActiveScreen('viewer');
@@ -429,12 +509,46 @@ export function AppShell(): JSX.Element {
                   viewer.setActiveTab(id);
                   workspace.setActiveScreen('viewer');
                 }}
-                onCloseTab={viewer.closeTab}
+                onCloseTab={handleCloseTab}
                 onReorderTabs={viewer.reorderTabs}
               />
 
               <Toolbar.Group label="Mode and utilities">
-                <Tooltip content="Save PDF annotations (Ctrl+S)">
+                <Tooltip
+                  content={
+                    stackState.undoLabel
+                      ? `Undo: ${stackState.undoLabel} (Ctrl+Z)`
+                      : 'Undo (Ctrl+Z)'
+                  }
+                >
+                  <IconButton
+                    aria-label="Undo"
+                    size="sm"
+                    disabled={!stackState.canUndo}
+                    onClick={() => void handleUndo()}
+                  >
+                    <Undo2 size={15} />
+                  </IconButton>
+                </Tooltip>
+
+                <Tooltip
+                  content={
+                    stackState.redoLabel
+                      ? `Redo: ${stackState.redoLabel} (Ctrl+Shift+Z)`
+                      : 'Redo (Ctrl+Shift+Z)'
+                  }
+                >
+                  <IconButton
+                    aria-label="Redo"
+                    size="sm"
+                    disabled={!stackState.canRedo}
+                    onClick={() => void handleRedo()}
+                  >
+                    <Redo2 size={15} />
+                  </IconButton>
+                </Tooltip>
+
+                <Tooltip content="Save PDF (Ctrl+S)">
                   <IconButton
                     aria-label="Save PDF"
                     size="sm"
@@ -591,6 +705,14 @@ export function AppShell(): JSX.Element {
             splitView={workspace.splitView}
             onNavigate={workspace.setActiveScreen}
             onToggleSplitView={workspace.toggleSplitView}
+            onMarkEdited={() =>
+              executeEditCommand(
+                'Mark content edited',
+                () => setToastMessage('Edited document content'),
+                () => setToastMessage('Undid content edit'),
+                'edit.mark',
+              )
+            }
             floatingToolbar={floatingToolbar}
             onCaptureTextSelection={(text, pageNum, screenRects, metrics, scale) => {
               const pdfRects = screenRects.map((rect: IBoundingBox) =>
@@ -650,6 +772,9 @@ export function AppShell(): JSX.Element {
                     pageTitle={
                       activeTab?.pages[activeTab.currentPage - 1]?.title ?? 'No page'
                     }
+                    onRecordEdit={(label, apply, revert) =>
+                      executeEditCommand(label, apply, revert, 'edit.property')
+                    }
                   />
                 </Tabs.Content>
                 <Tabs.Content value="comments" className="mt-0 flex-1 overflow-y-auto">
@@ -676,37 +801,78 @@ export function AppShell(): JSX.Element {
           open={workspace.commandPaletteOpen}
           onOpenChange={workspace.setCommandPaletteOpen}
           registry={toolRegistry}
+          currentMode={mode}
         />
 
         <ConfirmDialog
           open={workspace.unsavedDialogOpen}
-          onOpenChange={workspace.setUnsavedDialogOpen}
+          onOpenChange={(open) => {
+            workspace.setUnsavedDialogOpen(open);
+            if (!open) setPendingUnsavedAction(null);
+          }}
           title={t('unsaved.title')}
           description={t('unsaved.description')}
           confirmLabel={t('common.save')}
           extraActions={
-            <Button
-              variant="secondary"
-              onClick={() => {
-                viewer.setDirty(false);
-                workspace.setUnsavedDialogOpen(false);
+            <>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  void handleSavePdfAs().then((saved) => {
+                    if (!saved) return;
+                    const action = pendingUnsavedAction;
+                    workspace.setUnsavedDialogOpen(false);
+                    setPendingUnsavedAction(null);
+                    if (action?.type === 'close-tab') {
+                      viewer.closeTab(action.tabId);
+                    } else {
+                      void modeController.exitEditMode({
+                        hasUnsavedChanges: true,
+                        onUnsavedChanges: async () => 'save',
+                      });
+                    }
+                  });
+                }}
+              >
+                {t('common.saveAs')}
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  const action = pendingUnsavedAction;
+                  viewer.setDirty(false);
+                  workspace.setUnsavedDialogOpen(false);
+                  setPendingUnsavedAction(null);
+                  if (action?.type === 'close-tab') {
+                    viewer.closeTab(action.tabId);
+                  } else {
+                    void modeController.exitEditMode({
+                      hasUnsavedChanges: true,
+                      onUnsavedChanges: async () => 'discard',
+                    });
+                  }
+                }}
+              >
+                {t('common.discard')}
+              </Button>
+            </>
+          }
+          onCancel={() => setPendingUnsavedAction(null)}
+          onConfirm={() => {
+            void handleSavePdf().then((saved) => {
+              if (!saved) return;
+              const action = pendingUnsavedAction;
+              workspace.setUnsavedDialogOpen(false);
+              setPendingUnsavedAction(null);
+              if (action?.type === 'close-tab') {
+                viewer.closeTab(action.tabId);
+              } else {
                 void modeController.exitEditMode({
                   hasUnsavedChanges: true,
-                  onUnsavedChanges: async () => 'discard',
+                  onUnsavedChanges: async () => 'save',
                 });
-              }}
-            >
-              {t('common.discard')}
-            </Button>
-          }
-          onConfirm={() => {
-            viewer.setDirty(false);
-            workspace.setUnsavedDialogOpen(false);
-            void modeController.exitEditMode({
-              hasUnsavedChanges: true,
-              onUnsavedChanges: async () => 'save',
+              }
             });
-            setToastMessage('Saved changes');
           }}
         />
 
