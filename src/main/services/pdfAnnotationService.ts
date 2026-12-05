@@ -107,7 +107,8 @@ export class PdfAnnotationService implements IAnnotationReader, IAnnotationWrite
   ): Promise<Result<readonly IAnnotationGeometry[], IAppError>> {
     try {
       const normalized = resolve(filePath);
-      const bytes = await readFile(normalized);
+      const raw = await readFile(normalized);
+      const bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
       const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
       const loaded: IAnnotationGeometry[] = [];
 
@@ -268,7 +269,8 @@ export class PdfAnnotationService implements IAnnotationReader, IAnnotationWrite
     try {
       const resolvedSource = resolve(sourcePath);
       const resolvedTarget = resolve(outputPath ?? sourcePath);
-      const bytes = await readFile(resolvedSource);
+      const raw = await readFile(resolvedSource);
+      const bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
       const pdfDoc = await PDFDocument.load(bytes);
       const pages = pdfDoc.getPages();
 

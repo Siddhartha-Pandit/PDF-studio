@@ -80,10 +80,16 @@ describe('PdfAnnotationService (real pdf-lib read/write)', () => {
     ];
 
     const saved = await service.saveAnnotationsToFile('doc-1', pdfPath, toSave);
+    if (!saved.ok) {
+      throw new Error(`Save failed: ${saved.error.code} - ${saved.error.message}`);
+    }
     expect(saved.ok).toBe(true);
 
     // Reload raw PDF to verify existing Link annotation was preserved alongside 3 new annots.
-    const reloadedDoc = await PDFDocument.load(await readFile(pdfPath));
+    const reloadedRaw = await readFile(pdfPath);
+    const reloadedDoc = await PDFDocument.load(
+      new Uint8Array(reloadedRaw.buffer, reloadedRaw.byteOffset, reloadedRaw.byteLength),
+    );
     const annotsArray = reloadedDoc.getPages()[0]?.node.Annots();
     expect(annotsArray?.size()).toBe(4);
 
