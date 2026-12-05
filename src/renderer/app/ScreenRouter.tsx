@@ -1,0 +1,142 @@
+import type { ReactNode } from 'react';
+import type { AppMode, AppScreenId } from '@shared/domain';
+import { useRendererServices, useTheme } from './providers';
+import { AccessibilityScreen } from '@renderer/features/accessibility';
+import { useAiStore } from '@renderer/features/ai';
+import { ActionWizardScreen } from '@renderer/features/automation';
+import { CompareScreen } from '@renderer/features/compare';
+import {
+  ExportScreen,
+  OptimizeScreen,
+  PortfolioScreen,
+  WebCaptureScreen,
+} from '@renderer/features/convert';
+import { FlashcardsScreen } from '@renderer/features/flashcards';
+import { FormBuilderScreen } from '@renderer/features/forms';
+import { LibraryScreen } from '@renderer/features/library';
+import { MeasureScreen } from '@renderer/features/measure';
+import { OcrScreen } from '@renderer/features/ocr';
+import { MergeScreen, OrganizePagesScreen } from '@renderer/features/organize';
+import { PluginManagerScreen } from '@renderer/features/plugins';
+import { PreflightScreen } from '@renderer/features/preflight';
+import { PrintProductionScreen } from '@renderer/features/print';
+import { ProtectScreen, RedactScreen } from '@renderer/features/security';
+import { SettingsScreen } from '@renderer/features/settings';
+import { FillSignScreen, RequestSignaturesScreen } from '@renderer/features/signatures';
+import { AllToolsScreen } from '@renderer/features/tools';
+import { VersionHistoryScreen } from '@renderer/features/versions';
+import { mockDocumentService, useViewerStore, ViewerCanvas } from '@renderer/features/viewer';
+
+export interface IScreenRouterProps {
+  readonly screen: AppScreenId;
+  readonly mode: AppMode;
+  readonly splitView: boolean;
+  readonly onNavigate: (screen: AppScreenId) => void;
+  readonly onToggleSplitView: () => void;
+  readonly floatingToolbar: ReactNode;
+}
+
+export function ScreenRouter({
+  screen,
+  mode,
+  splitView,
+  onNavigate,
+  onToggleSplitView,
+  floatingToolbar,
+}: IScreenRouterProps): JSX.Element {
+  const { toolRegistry, shortcutRegistry } = useRendererServices();
+  const { preference, setTheme } = useTheme();
+  const { providerConfig, setProviderConfig } = useAiStore();
+  const { openTab } = useViewerStore();
+
+  const backToViewer = (): void => onNavigate('viewer');
+
+  const handleOpenDocument = (id: string): void => {
+    void mockDocumentService.openDocument(id).then((res) => {
+      if (res.ok) {
+        openTab(res.value);
+        onNavigate('viewer');
+      }
+    });
+  };
+
+  switch (screen) {
+    case 'viewer':
+      return (
+        <ViewerCanvas
+          mode={mode}
+          splitView={splitView}
+          onToggleSplitView={onToggleSplitView}
+          onOpenLibrary={() => onNavigate('library')}
+          onOpenAllTools={() => onNavigate('all-tools')}
+          floatingToolbar={floatingToolbar}
+        />
+      );
+    case 'library':
+      return (
+        <LibraryScreen
+          documentService={mockDocumentService}
+          onOpenDocumentId={handleOpenDocument}
+          onBack={backToViewer}
+        />
+      );
+    case 'all-tools':
+      return <AllToolsScreen registry={toolRegistry} onBack={backToViewer} />;
+    case 'merge':
+      return <MergeScreen onBack={backToViewer} />;
+    case 'organize':
+      return <OrganizePagesScreen onBack={backToViewer} />;
+    case 'compare':
+      return <CompareScreen onBack={backToViewer} />;
+    case 'redact':
+      return <RedactScreen onBack={backToViewer} />;
+    case 'protect':
+      return <ProtectScreen onBack={backToViewer} />;
+    case 'forms':
+      return <FormBuilderScreen onBack={backToViewer} />;
+    case 'fill-sign':
+      return <FillSignScreen onBack={backToViewer} />;
+    case 'request-signatures':
+      return <RequestSignaturesScreen onBack={backToViewer} />;
+    case 'ocr':
+      return <OcrScreen onBack={backToViewer} />;
+    case 'optimize':
+      return <OptimizeScreen onBack={backToViewer} />;
+    case 'export':
+      return <ExportScreen onBack={backToViewer} />;
+    case 'web-capture':
+      return <WebCaptureScreen onBack={backToViewer} />;
+    case 'portfolio':
+      return <PortfolioScreen onBack={backToViewer} />;
+    case 'action-wizard':
+      return <ActionWizardScreen registry={toolRegistry} onBack={backToViewer} />;
+    case 'accessibility':
+      return <AccessibilityScreen onBack={backToViewer} />;
+    case 'preflight':
+      return <PreflightScreen onBack={backToViewer} />;
+    case 'print':
+      return <PrintProductionScreen onBack={backToViewer} />;
+    case 'measure':
+      return <MeasureScreen onBack={backToViewer} />;
+    case 'flashcards':
+      return <FlashcardsScreen onBack={backToViewer} />;
+    case 'versions':
+      return <VersionHistoryScreen onBack={backToViewer} />;
+    case 'plugins':
+      return <PluginManagerScreen onBack={backToViewer} />;
+    case 'settings':
+      return (
+        <SettingsScreen
+          themePreference={preference}
+          onChangeTheme={(pref) => void setTheme(pref)}
+          shortcutRegistry={shortcutRegistry}
+          aiProvider={providerConfig.provider}
+          aiModel={providerConfig.model}
+          onChangeAiConfig={(provider, model) =>
+            setProviderConfig({ ...providerConfig, provider, model })
+          }
+          onBack={backToViewer}
+        />
+      );
+  }
+}

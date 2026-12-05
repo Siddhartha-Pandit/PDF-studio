@@ -1,4 +1,4 @@
-import { Button, Dialog, Spinner } from '@renderer/design-system/primitives';
+import { Button, Dialog, Progress, Spinner } from '@renderer/design-system/primitives';
 import { t } from '@renderer/lib';
 
 export interface IProgressDialogProps {
@@ -22,7 +22,7 @@ export function ProgressDialog({
   onCancel,
 }: IProgressDialogProps): JSX.Element {
   const clamped =
-    typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : null;
+    typeof progress === 'number' ? Math.max(0, Math.min(100, Math.round(progress))) : undefined;
 
   return (
     <Dialog open={open}>
@@ -36,19 +36,8 @@ export function ProgressDialog({
         </Dialog.Header>
 
         <div className="mt-4">
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={clamped ?? undefined}
-            className="h-2 w-full overflow-hidden rounded-full bg-hover"
-          >
-            <div
-              className="h-full rounded-full bg-accent transition-all"
-              style={{ width: clamped !== null ? `${clamped}%` : '40%' }}
-            />
-          </div>
-          {clamped !== null ? (
+          <Progress value={clamped} label={title} />
+          {clamped !== undefined ? (
             <p className="mt-1.5 text-right text-xs font-medium text-secondary">{clamped}%</p>
           ) : null}
         </div>

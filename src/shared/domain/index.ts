@@ -36,3 +36,45 @@ export {
   type ResolvedTheme,
   type ThemePreference,
 } from './theme';
+export {
+  type DocumentLoadErrorKind,
+  type IAttachmentItem,
+  type IDocumentCatalogItem,
+  type IDocumentService,
+  type IDocumentTab,
+  type ILayerItem,
+  type IOutlineItem,
+  type IPdfPageModel,
+  type ISearchHit,
+  type ViewMode,
+  type ZoomMode,
+} from './document';
+export {
+  type AnnotationColorKey,
+  type AnnotationExportFormat,
+  type AnnotationType,
+  type IAnnotationItem,
+  type IAnnotationService,
+  type ISignatureRecord,
+} from './annotation';
+export {
+  type AiProviderKind,
+  type IAiAssistantService,
+  type IAiCitation,
+  type IAiMessage,
+  type IAiProviderConfig,
+  type ILookupResult,
+  type ILookupService,
+} from './ai';
+export {
+  type AppScreenId,
+  type FormFieldType,
+  type IActionStepTemplate,
+  type IFlashcardItem,
+  type IFormFieldItem,
+  type IPluginManifest,
+  type IRedactionMark,
+  type IVersionEntry,
+  type LeftSidebarSection,
+  type RightPanelSection,
+} from './workspace';

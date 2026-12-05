@@ -9,6 +9,7 @@ export { Input, inputVariants, type IInputProps } from './Input';
 export { Kbd, kbdVariants, type IKbdProps } from './Kbd';
 export { Menu, menuContentVariants, type IMenuContentProps } from './Menu';
 export { Popover, popoverContentVariants, type IPopoverContentProps } from './Popover';
+export { Progress, progressVariants, type IProgressProps } from './Progress';
 export { ScrollArea, scrollAreaVariants, type IScrollAreaProps } from './ScrollArea';
 export { Select, selectTriggerVariants, type ISelectTriggerProps } from './Select';
 export { Skeleton, skeletonVariants, type ISkeletonProps } from './Skeleton';
@@ -16,6 +17,7 @@ export { Slider, sliderVariants, type ISliderProps } from './Slider';
 export { Spinner, spinnerVariants, type ISpinnerProps } from './Spinner';
 export { Switch, switchVariants, type ISwitchProps } from './Switch';
 export { Tabs, tabsListVariants, type ITabsListProps } from './Tabs';
+export { Textarea, textareaVariants, type ITextareaProps } from './Textarea';
 export { Toast, toastVariants, type IToastProps } from './Toast';
 export {
   Tooltip,

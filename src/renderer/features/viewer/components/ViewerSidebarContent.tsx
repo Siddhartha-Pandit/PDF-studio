@@ -1,0 +1,210 @@
+import {
+  Bookmark,
+  FileCheck,
+  FileText,
+  Layers,
+  Paperclip,
+  Search,
+} from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { LeftSidebarSection } from '@shared/domain';
+import {
+  Badge,
+  EmptyState,
+  ListItem,
+  Panel,
+  SearchField,
+  Switch,
+} from '@renderer/design-system';
+import { mockDocumentService } from '../services';
+import { useViewerStore } from '../store';
+
+export interface IViewerSidebarContentProps {
+  readonly section: LeftSidebarSection;
+  readonly annotationsSlot?: ReactNode;
+}
+
+const MOCK_SIGNATURES = [
+  {
+    id: 'sig-1',
+    signer: 'Elena Vance (VP Engineering)',
+    status: 'Valid X.509 Timestamp',
+    page: 3,
+  },
+  {
+    id: 'sig-2',
+    signer: 'Marcus Chen (Legal Counsel)',
+    status: 'Valid SHA-256 Digest',
+    page: 3,
+  },
+];
+
+export function ViewerSidebarContent({
+  section,
+  annotationsSlot,
+}: IViewerSidebarContentProps): JSX.Element {
+  const {
+    tabs,
+    activeTabId,
+    searchQuery,
+    setCurrentPage,
+    setSearchQuery,
+    toggleLayerVisibility,
+  } = useViewerStore();
+
+  const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+
+  if (section === 'annotations') {
+    return <>{annotationsSlot}</>;
+  }
+
+  if (!activeTab) {
+    return (
+      <div className="p-3">
+        <EmptyState title="No document" description="Open a PDF to inspect its structure." />
+      </div>
+    );
+  }
+
+  switch (section) {
+    case 'thumbnails':
+      return (
+        <>
+          <Panel.Header title="Thumbnails" subtitle={`${activeTab.pageCount} pages`} />
+          <div className="space-y-2 p-2.5">
+            {activeTab.pages.map((page) => (
+              <ListItem
+                key={page.pageNumber}
+                title={`Page ${page.pageNumber}`}
+                subtitle={page.title}
+                selected={page.pageNumber === activeTab.currentPage}
+                leading={<FileText size={14} />}
+                onClick={() => setCurrentPage(page.pageNumber)}
+              />
+            ))}
+          </div>
+        </>
+      );
+
+    case 'outline':
+      return (
+        <>
+          <Panel.Header title="Outline & Bookmarks" subtitle={`${activeTab.outline.length} items`} />
+          <div className="space-y-1 p-2.5">
+            {activeTab.outline.map((item) => (
+              <ListItem
+                key={item.id}
+                title={item.title}
+                subtitle={`Page ${item.pageNumber}`}
+                selected={item.pageNumber === activeTab.currentPage}
+                leading={<Bookmark size={14} />}
+                onClick={() => setCurrentPage(item.pageNumber)}
+              />
+            ))}
+          </div>
+        </>
+      );
+
+    case 'attachments':
+      return (
+        <>
+          <Panel.Header title="Attachments" subtitle={`${activeTab.attachments.length} embedded`} />
+          <div className="space-y-1 p-2.5">
+            {activeTab.attachments.length === 0 ? (
+              <EmptyState title="No attachments" description="This PDF contains no embedded files." />
+            ) : (
+              activeTab.attachments.map((att) => (
+                <ListItem
+                  key={att.id}
+                  title={att.name}
+                  subtitle={`${att.sizeLabel} • ${att.mimeType}`}
+                  leading={<Paperclip size={14} />}
+                />
+              ))
+            )}
+          </div>
+        </>
+      );
+
+    case 'layers':
+      return (
+        <>
+          <Panel.Header title="Layers" subtitle="Optional Content Groups" />
+          <div className="space-y-2 p-3">
+            {activeTab.layers.map((layer) => (
+              <div
+                key={layer.id}
+                className="flex items-center justify-between rounded-control border border-default bg-surface px-2.5 py-2 text-sm"
+              >
+                <span className="inline-flex items-center gap-2 truncate text-primary">
+                  <Layers size={14} aria-hidden="true" />
+                  {layer.name}
+                </span>
+                <Switch
+                  size="sm"
+                  checked={layer.visible}
+                  aria-label={`Toggle ${layer.name}`}
+                  onCheckedChange={() => toggleLayerVisibility(layer.id)}
+                />
+              </div>
+            ))}
+          </div>
+        </>
+      );
+
+    case 'search': {
+      const hits = mockDocumentService.searchDocument(activeTab, searchQuery);
+      return (
+        <>
+          <Panel.Header title="Search Results" subtitle={`${hits.length} matches`} />
+          <div className="space-y-2.5 p-2.5">
+            <SearchField
+              value={searchQuery}
+              onValueChange={setSearchQuery}
+              placeholder="Find in document..."
+            />
+            {searchQuery.trim().length === 0 ? (
+              <EmptyState
+                icon={<Search size={18} />}
+                title="Search document"
+                description="Type a keyword like 'security' or 'mode'."
+              />
+            ) : hits.length === 0 ? (
+              <EmptyState title="No matches" description={`Nothing found for "${searchQuery}".`} />
+            ) : (
+              <div className="space-y-1">
+                {hits.map((hit) => (
+                  <ListItem
+                    key={hit.id}
+                    title={`Page ${hit.pageNumber}`}
+                    subtitle={hit.snippet}
+                    onClick={() => setCurrentPage(hit.pageNumber)}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      );
+    }
+
+    case 'signatures':
+      return (
+        <>
+          <Panel.Header title="Signatures" subtitle="Certificate validation" />
+          <div className="space-y-2 p-2.5">
+            {MOCK_SIGNATURES.map((sig) => (
+              <ListItem
+                key={sig.id}
+                title={sig.signer}
+                subtitle={`Page ${sig.page} • ${sig.status}`}
+                leading={<FileCheck size={14} />}
+                trailing={<Badge variant="subtle">Valid</Badge>}
+                onClick={() => setCurrentPage(sig.page)}
+              />
+            ))}
+          </div>
+        </>
+      );
+  }
+}

@@ -59,6 +59,7 @@
 | `Kbd` | `primitives/Kbd.tsx` | Keyboard shortcut chip | `variant: 'default' \| 'panel'`, `size: 'sm' \| 'md'` | `<Kbd>Ctrl+K</Kbd>` |
 | `Menu` | `primitives/Menu.tsx` | Radix dropdown menu | `.Trigger`, `.Content`, `.Item`, `.Label`, `.Separator`, `.Shortcut`, `.Group` | `<Menu><Menu.Trigger>...</Menu.Trigger><Menu.Content>...</Menu.Content></Menu>` |
 | `Popover` | `primitives/Popover.tsx` | Radix floating popover | `.Trigger`, `.Anchor`, `.Content`, `.Close` | `<Popover><Popover.Content>...</Popover.Content></Popover>` |
+| `Progress` | `primitives/Progress.tsx` | Accessible progress bar | `value?: number`, `size: 'sm' \| 'md' \| 'lg'`, `tone: 'default' \| 'accent'`, `label` | `<Progress value={65} label="Reading progress" />` |
 | `ScrollArea` | `primitives/ScrollArea.tsx` | Styled custom scrollbar viewport | `orientation: 'vertical' \| 'horizontal' \| 'both'`, `variant` | `<ScrollArea className="h-64">...</ScrollArea>` |
 | `Select` | `primitives/Select.tsx` | Accessible Radix dropdown select | `.Trigger`, `.Value`, `.Content`, `.Item`, `.Group`, `.Label` | `<Select value={v} onValueChange={setV}>...</Select>` |
 | `Skeleton` | `primitives/Skeleton.tsx` | Loading placeholder block | `variant: 'rect' \| 'panel' \| 'circle' \| 'text'`, `size`, `tone` | `<Skeleton variant="panel" size="lg" />` |
@@ -66,6 +67,7 @@
 | `Spinner` | `primitives/Spinner.tsx` | Animated loading indicator | `size: 'sm' \| 'md' \| 'lg'`, `tone: 'default' \| 'accent' \| 'onAccent'`, `label` | `<Spinner size="sm" tone="accent" />` |
 | `Switch` | `primitives/Switch.tsx` | Radix toggle switch | `checked`, `onCheckedChange`, `size: 'sm' \| 'md'` | `<Switch aria-label="Invert pages" />` |
 | `Tabs` | `primitives/Tabs.tsx` | Radix tabbed navigation | `.List`, `.Trigger`, `.Content` | `<Tabs defaultValue="a"><Tabs.List>...</Tabs.List></Tabs>` |
+| `Textarea` | `primitives/Textarea.tsx` | Multi-line text input | `variant: 'default' \| 'panel'`, `size: 'sm' \| 'md' \| 'lg'`, `tone` | `<Textarea placeholder="Add comment..." />` |
 | `Toast` | `primitives/Toast.tsx` | Radix toast notification | `.Provider`, `.Viewport`, `.Title`, `.Description`, `.Action`, `.Close` | `<Toast open><Toast.Title>Saved</Toast.Title></Toast>` |
 | `Tooltip` | `primitives/Tooltip.tsx` | Radix tooltip (shorthand or compound) | `content`, `side`, `.Provider`, `.Root`, `.Trigger`, `.Content` | `<Tooltip content="Edit"><Button>Edit</Button></Tooltip>` |
 
@@ -84,10 +86,44 @@
 | `PanelHeader` | `patterns/PanelHeader.tsx` | Panel header with title/subtitle/actions | `title`, `subtitle`, `actions` | `<PanelHeader title="Annotations" />` |
 | `ProgressDialog` | `patterns/ProgressDialog.tsx` | Modal progress bar with cancel | `open`, `title`, `message`, `progress`, `onCancel` | `<ProgressDialog open title="OCR" progress={40} />` |
 | `PropertyRow` | `patterns/PropertyRow.tsx` | Label + control inspector row | `label`, `description`, `htmlFor`, `control` | `<PropertyRow label="Invert" control={<Switch />} />` |
+| `ScreenState` | `patterns/ScreenState.tsx` | Ready / Empty / Loading (Skeleton) / Error wrapper | `status`, `loadingVariant: 'pages' \| 'grid' \| 'list'`, `empty`, `error` | `<ScreenState status="loading" loadingVariant="pages">...</ScreenState>` |
 | `SearchField` | `patterns/SearchField.tsx` | Search input with clear action | `value`, `onValueChange`, `onClear`, `placeholder` | `<SearchField value={q} onValueChange={setQ} />` |
 | `Sidebar` | `patterns/Sidebar.tsx` | Left sidebar + optional icon rail | `rail`, `collapsed`, `.Rail` | `<Sidebar rail={<Sidebar.Rail items={...} />}>...</Sidebar>` |
 | `SidebarRail` | `patterns/SidebarRail.tsx` | Vertical icon rail with tooltips | `items`, `activeId`, `onSelectItem`, `footer` | `<SidebarRail items={items} activeId={active} />` |
+| `StatusBar` | `patterns/StatusBar.tsx` | Bottom application status bar | `left`, `center`, `right` | `<StatusBar left={...} center={...} right={...} />` |
 | `StepList` | `patterns/StepList.tsx` | Multi-step workflow progress list | `steps: Array<{ id, label, description?, status }>` | `<StepList steps={steps} />` |
 | `Toolbar` | `patterns/Toolbar.tsx` | Horizontal/vertical action bar | `orientation`, `label`, `.Group` | `<Toolbar><Toolbar.Group>...</Toolbar.Group></Toolbar>` |
 | `ToolbarGroup` | `patterns/ToolbarGroup.tsx` | Accessible group inside Toolbar | `label`, `children` | `<ToolbarGroup label="Zoom">...</ToolbarGroup>` |
 | `ToolCard` | `patterns/ToolCard.tsx` | Interactive tool card for grids | `title`, `description`, `icon`, `badge`, `shortcut` | `<ToolCard title="OCR" icon={<Search />} />` |
+| `ToolWorkspace` | `patterns/ToolWorkspace.tsx` | Shared layout shell for tool screens with state preview | `title`, `subtitle`, `onBack`, `actions`, `loadingVariant` | `<ToolWorkspace title="Merge PDFs" onBack={back}>...</ToolWorkspace>` |
+
+---
+
+## 6. Features (`src/renderer/features/*`)
+
+All feature modules expose their public API strictly through `index.ts` and consume mock services behind `src/shared/domain` interfaces:
+
+- `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `useViewerStore`, `mockDocumentService`
+- `annotations` (`src/renderer/features/annotations/index.ts`): `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `useAnnotationStore`, `mockAnnotationService`
+- `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `PropertiesPanel`
+- `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
+- `ai` (`src/renderer/features/ai/index.ts`): `AiAssistantPanel`, `useAiStore`, `mockAiAssistantService`
+- `tools` (`src/renderer/features/tools/index.ts`): `AllToolsScreen` (rendered from `ToolRegistry`)
+- `library` (`src/renderer/features/library/index.ts`): `LibraryScreen`
+- `organize` (`src/renderer/features/organize/index.ts`): `MergeScreen`, `OrganizePagesScreen`
+- `compare` (`src/renderer/features/compare/index.ts`): `CompareScreen`
+- `security` (`src/renderer/features/security/index.ts`): `RedactScreen`, `ProtectScreen`
+- `forms` (`src/renderer/features/forms/index.ts`): `FormBuilderScreen`
+- `signatures` (`src/renderer/features/signatures/index.ts`): `FillSignScreen`, `RequestSignaturesScreen`
+- `ocr` (`src/renderer/features/ocr/index.ts`): `OcrScreen`
+- `convert` (`src/renderer/features/convert/index.ts`): `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`
+- `automation` (`src/renderer/features/automation/index.ts`): `ActionWizardScreen`
+- `accessibility` (`src/renderer/features/accessibility/index.ts`): `AccessibilityScreen`
+- `preflight` (`src/renderer/features/preflight/index.ts`): `PreflightScreen`
+- `print` (`src/renderer/features/print/index.ts`): `PrintProductionScreen`
+- `measure` (`src/renderer/features/measure/index.ts`): `MeasureScreen`
+- `command-palette` (`src/renderer/features/command-palette/index.ts`): `CommandPalette`
+- `flashcards` (`src/renderer/features/flashcards/index.ts`): `FlashcardsScreen`
+- `versions` (`src/renderer/features/versions/index.ts`): `VersionHistoryScreen`
+- `plugins` (`src/renderer/features/plugins/index.ts`): `PluginManagerScreen`
+- `settings` (`src/renderer/features/settings/index.ts`): `SettingsScreen`
