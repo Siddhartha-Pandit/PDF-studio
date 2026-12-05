@@ -151,15 +151,62 @@ export function ScreenRouter({
     case 'compare':
       return <CompareScreen onBack={backToViewer} />;
     case 'redact':
-      return <RedactScreen onBack={backToViewer} />;
+      return (
+        <RedactScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onOpenOutputFile={async (filePath) => {
+            onNavigate('viewer');
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'protect':
-      return <ProtectScreen onBack={backToViewer} />;
+      return (
+        <ProtectScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onOpenOutputFile={async (filePath) => {
+            onNavigate('viewer');
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'forms':
-      return <FormBuilderScreen onBack={backToViewer} />;
+      return (
+        <FormBuilderScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'fill-sign':
-      return <FillSignScreen onBack={backToViewer} />;
+      return (
+        <FillSignScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'request-signatures':
-      return <RequestSignaturesScreen onBack={backToViewer} />;
+      return (
+        <RequestSignaturesScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'ocr':
       return (
         <OcrScreen

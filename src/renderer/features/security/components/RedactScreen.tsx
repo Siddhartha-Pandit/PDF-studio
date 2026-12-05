@@ -1,32 +1,47 @@
-import { EyeOff } from 'lucide-react';
+import { EyeOff, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import type { IRedactionMark } from '@shared/domain';
+import type { IDocumentTab, IRedactionMark } from '@shared/domain';
 import {
   Badge,
   Button,
   ConfirmDialog,
+  Input,
+  Panel,
   StepList,
   ToolWorkspace,
   type IStepItem,
 } from '@renderer/design-system';
 
 export interface IRedactScreenProps {
+  readonly activeTab: IDocumentTab | null;
+  readonly isRealPdf: boolean;
+  readonly onOpenOutputFile?: (filePath: string) => Promise<void>;
   readonly onBack: () => void;
 }
 
-export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
+export function RedactScreen({
+  activeTab,
+  isRealPdf,
+  onOpenOutputFile,
+  onBack,
+}: IRedactScreenProps): JSX.Element {
   const [marks, setMarks] = useState<readonly IRedactionMark[]>([
-    { id: 'r1', pageNumber: 1, text: 'SSN: 123-45-6789', reason: 'PII', status: 'marked' },
-    { id: 'r2', pageNumber: 3, text: 'Account #9941-2201', reason: 'Financial', status: 'reviewed' },
+    { id: 'r1', pageNumber: 1, text: '123-45-6789', reason: 'PII / SSN', status: 'marked' },
+    { id: 'r2', pageNumber: 1, text: 'Account #9941-2201', reason: 'Financial', status: 'marked' },
   ]);
+  const [termInput, setTermInput] = useState('');
+  const [pageInput, setPageInput] = useState('1');
+  const [reasonInput, setReasonInput] = useState('Confidential');
   const [stage, setStage] = useState<'mark' | 'review' | 'apply'>('mark');
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const steps: readonly IStepItem[] = [
     {
       id: 'mark',
       label: '1. Mark for Redaction',
-      description: 'Select sensitive text, regions, or regex patterns',
+      description: 'Add text strings or page regions to permanently purge',
       status: stage === 'mark' ? 'active' : 'done',
     },
     {
@@ -38,21 +53,83 @@ export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
     {
       id: 'apply',
       label: '3. Apply Permanently',
-      description: 'Remove underlying text, vectors, and metadata',
+      description: 'Strip underlying PDF text operators, metadata & draw boxes',
       status: stage === 'apply' ? 'done' : 'pending',
     },
   ];
 
-  const handleApply = (): void => {
+  const handleAddMark = (): void => {
+    const trimmed = termInput.trim();
+    if (!trimmed) return;
+    setMarks((prev) => [
+      ...prev,
+      {
+        id: `r-${Date.now()}`,
+        pageNumber: Math.max(1, Number.parseInt(pageInput, 10) || 1),
+        text: trimmed,
+        reason: reasonInput.trim() || 'Sensitive',
+        status: 'marked',
+      },
+    ]);
+    setTermInput('');
+    setStage('mark');
+  };
+
+  const handleRemoveMark = (id: string): void => {
+    setMarks((prev) => prev.filter((m) => m.id !== id));
+  };
+
+  const handleApply = async (): Promise<void> => {
+    setConfirmOpen(false);
+    if (
+      !isRealPdf ||
+      !activeTab?.filePath ||
+      !window.pdfStudio?.security ||
+      !window.pdfStudio?.editing
+    ) {
+      setMarks((prev) => prev.map((m) => ({ ...m, status: 'applied' })));
+      setStage('apply');
+      setStatusMessage('Sample mode: open a real PDF via Ctrl+O to execute true stream redaction.');
+      return;
+    }
+
+    const baseName = activeTab.title.replace(/\.pdf$/i, '');
+    const savePick = await window.pdfStudio.editing.pickSavePdf(`${baseName}-redacted.pdf`);
+    if (!savePick.ok || !savePick.value) return;
+
+    setBusy(true);
+    setStatusMessage(null);
+    const res = await window.pdfStudio.security.redactDocument({
+      documentId: activeTab.id,
+      filePath: activeTab.filePath,
+      termsToStrip: marks.map((m) => m.text),
+      regions: marks.map((m, idx) => ({
+        id: m.id,
+        pageNumber: m.pageNumber,
+        bbox: { x: 72, y: Math.max(60, 700 - idx * 36), width: 220, height: 18 },
+        reason: m.reason,
+      })),
+      outputPath: savePick.value,
+    });
+    setBusy(false);
+
+    if (!res.ok) {
+      setStatusMessage(res.error.message);
+      return;
+    }
+
     setMarks((prev) => prev.map((m) => ({ ...m, status: 'applied' })));
     setStage('apply');
-    setConfirmOpen(false);
+    setStatusMessage(`Redacted PDF saved cleanly to ${res.value}.`);
+    if (onOpenOutputFile) {
+      await onOpenOutputFile(res.value);
+    }
   };
 
   return (
     <ToolWorkspace
       title="Redact"
-      subtitle="Mark -> Review -> Apply permanent content removal"
+      subtitle="Mark -> Review -> Permanently strip underlying PDF content & metadata"
       onBack={onBack}
       actions={
         <div className="flex items-center gap-2">
@@ -60,7 +137,7 @@ export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
             size="sm"
             variant="secondary"
             onClick={() => setStage('review')}
-            disabled={stage !== 'mark'}
+            disabled={stage !== 'mark' || marks.length === 0}
           >
             Review Marks
           </Button>
@@ -69,7 +146,7 @@ export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
             variant="primary"
             leadingIcon={<EyeOff size={14} />}
             onClick={() => setConfirmOpen(true)}
-            disabled={stage === 'apply'}
+            disabled={busy || marks.length === 0 || stage === 'apply'}
           >
             Apply Redactions
           </Button>
@@ -78,7 +155,39 @@ export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <StepList steps={steps} />
-        <div className="space-y-2 lg:col-span-2">
+        <div className="space-y-3 lg:col-span-2">
+          <Panel className="p-3" scrollable={false}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Input
+                size="sm"
+                className="min-w-44 flex-1"
+                aria-label="Sensitive text to strip"
+                placeholder="Exact text/PII to purge from streams..."
+                value={termInput}
+                onChange={(e) => setTermInput(e.target.value)}
+              />
+              <Input
+                size="sm"
+                type="number"
+                min={1}
+                className="w-20"
+                aria-label="Redaction page"
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value)}
+              />
+              <Input
+                size="sm"
+                className="w-32"
+                aria-label="Redaction reason"
+                value={reasonInput}
+                onChange={(e) => setReasonInput(e.target.value)}
+              />
+              <Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={handleAddMark}>
+                Mark Text
+              </Button>
+            </div>
+          </Panel>
+
           {marks.map((mark) => (
             <div
               key={mark.id}
@@ -90,11 +199,27 @@ export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
                   Page {mark.pageNumber} • {mark.reason}
                 </p>
               </div>
-              <Badge variant={mark.status === 'applied' ? 'accent' : 'neutral'}>
-                {mark.status}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Badge variant={mark.status === 'applied' ? 'accent' : 'neutral'}>
+                  {mark.status}
+                </Badge>
+                {stage !== 'apply' ? (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={`Remove mark ${mark.text}`}
+                    onClick={() => handleRemoveMark(mark.id)}
+                  >
+                    <Trash2 size={13} />
+                  </Button>
+                ) : null}
+              </div>
             </div>
           ))}
+
+          {statusMessage ? (
+            <Badge variant="accent">{statusMessage}</Badge>
+          ) : null}
         </div>
       </div>
 
@@ -102,9 +227,9 @@ export function RedactScreen({ onBack }: IRedactScreenProps): JSX.Element {
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
         title="Permanently apply redactions?"
-        description="Applied redactions strip underlying PDF text and cannot be undone once saved."
+        description="This rewrites page content streams to remove matched text, annotations, and metadata irreversibly into a redacted copy."
         confirmLabel="Apply Permanently"
-        onConfirm={handleApply}
+        onConfirm={() => void handleApply()}
       />
     </ToolWorkspace>
   );

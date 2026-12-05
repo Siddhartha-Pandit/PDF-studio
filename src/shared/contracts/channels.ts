@@ -61,11 +61,15 @@ export const IPC_CHANNELS = {
   FORMS_SET_FIELD: 'forms:setField',
   FORMS_ADD_FIELD: 'forms:addField',
   FORMS_FLATTEN: 'forms:flatten',
+  SECURITY_LIST_SIGNATURES: 'security:listSignatures',
+  SECURITY_VISUAL_SIGN: 'security:applyVisualSignature',
   SECURITY_SIGN: 'security:sign',
+  SECURITY_PICK_CERT: 'security:pickCertificate',
   SECURITY_ENCRYPT: 'security:encrypt',
   SECURITY_DECRYPT: 'security:decrypt',
   SECURITY_REDACT: 'security:redact',
   SECURITY_SANITIZE: 'security:sanitize',
+  SECURITY_BATES: 'security:bates',
 
   // Pro, AI, Versions, Plugins, Settings
   COMPARE_RUN: 'compare:run',

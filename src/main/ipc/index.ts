@@ -3,6 +3,8 @@ import { registerAnnotationIpc } from './annotation.ipc';
 import { registerAppIpc } from './app.ipc';
 import { registerDocumentIpc } from './document.ipc';
 import { registerEditingIpc } from './editing.ipc';
+import { registerFormsIpc } from './forms.ipc';
+import { registerSecurityIpc } from './security.ipc';
 import { registerThemeIpc } from './theme.ipc';
 import { registerWorkersIpc } from './workers.ipc';
 
@@ -20,6 +22,11 @@ export function registerAllIpc(
     }),
     registerAnnotationIpc(container.pdfAnnotationService),
     registerEditingIpc(container.pdfEditingService),
+    registerFormsIpc(container.pdfFormService),
+    registerSecurityIpc({
+      signatureService: container.pdfSignatureService,
+      securityService: container.pdfSecurityService,
+    }),
     registerWorkersIpc({
       workerManager: container.workerManager,
       webCaptureService: container.webCaptureService,

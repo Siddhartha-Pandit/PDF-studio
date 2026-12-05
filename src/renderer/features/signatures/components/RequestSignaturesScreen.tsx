@@ -1,12 +1,19 @@
-import { Plus, Send } from 'lucide-react';
-import { useState } from 'react';
+import { FileCheck2, Plus, Send } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import type { IDocumentTab, ISignatureRecord } from '@shared/domain';
 import { Badge, Button, Input, Panel, Textarea, ToolWorkspace } from '@renderer/design-system';
 
 export interface IRequestSignaturesScreenProps {
+  readonly activeTab: IDocumentTab | null;
+  readonly isRealPdf: boolean;
+  readonly onReloadFilePath?: (filePath: string) => Promise<void>;
   readonly onBack: () => void;
 }
 
 export function RequestSignaturesScreen({
+  activeTab,
+  isRealPdf,
+  onReloadFilePath,
   onBack,
 }: IRequestSignaturesScreenProps): JSX.Element {
   const [recipients, setRecipients] = useState([
@@ -14,7 +21,29 @@ export function RequestSignaturesScreen({
     { id: 's2', name: 'Marcus Chen', email: 'marcus@company.example', role: 'Signer 2' },
   ]);
   const [emailInput, setEmailInput] = useState('');
-  const [sent, setSent] = useState(false);
+  const [message, setMessage] = useState(
+    'Please review and sign this agreement at your earliest convenience.',
+  );
+  const [signatures, setSignatures] = useState<readonly ISignatureRecord[]>([]);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadSignatures = useCallback(async (): Promise<void> => {
+    const filePath = activeTab?.filePath;
+    if (!isRealPdf || !activeTab || !filePath || !window.pdfStudio?.security) {
+      setSignatures([]);
+      return;
+    }
+    const res = await window.pdfStudio.security.listSignatures({
+      documentId: activeTab.id,
+      filePath,
+    });
+    if (res.ok) setSignatures(res.value);
+  }, [activeTab, isRealPdf]);
+
+  useEffect(() => {
+    void loadSignatures();
+  }, [loadSignatures]);
 
   const addRecipient = (): void => {
     if (!emailInput.trim()) return;
@@ -30,19 +59,55 @@ export function RequestSignaturesScreen({
     setEmailInput('');
   };
 
+  const handlePrepareAndSignPacket = async (): Promise<void> => {
+    if (!isRealPdf || !activeTab?.filePath || !window.pdfStudio?.security) {
+      setStatusMessage('Signature packet prepared for sample preview.');
+      return;
+    }
+
+    const firstSigner = recipients[0];
+    setBusy(true);
+    const res = await window.pdfStudio.security.signDocument({
+      documentId: activeTab.id,
+      filePath: activeTab.filePath,
+      passphrase: '',
+      reason: message.trim() || 'Signature packet initiation',
+      commonName: firstSigner?.name ?? 'Packet Initiator',
+      visualRect: {
+        pageNumber: activeTab.currentPage || 1,
+        bbox: { x: 72, y: 40 + signatures.length * 56, width: 210, height: 46 },
+      },
+    });
+    setBusy(false);
+
+    if (!res.ok) {
+      setStatusMessage(res.error.message);
+      return;
+    }
+
+    setStatusMessage(
+      `Signed packet incrementally as "${res.value.signature.signerName}". Ready for ${recipients.length} recipient(s).`,
+    );
+    await loadSignatures();
+    if (onReloadFilePath) {
+      await onReloadFilePath(res.value.outputPath);
+    }
+  };
+
   return (
     <ToolWorkspace
       title="Request Signatures"
-      subtitle="Assign signing order and send signature packets"
+      subtitle="Assign signing order and stamp sequential incremental certificate fields"
       onBack={onBack}
       actions={
         <Button
           size="sm"
           variant="primary"
           leadingIcon={<Send size={14} />}
-          onClick={() => setSent(true)}
+          disabled={busy}
+          onClick={() => void handlePrepareAndSignPacket()}
         >
-          Send Request
+          Sign & Prepare Packet
         </Button>
       }
     >
@@ -78,11 +143,30 @@ export function RequestSignaturesScreen({
             className="mt-3"
             size="sm"
             aria-label="Message to signers"
-            defaultValue="Please review and sign Vendor_Agreement_v3.pdf at your earliest convenience."
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
           />
-          {sent ? (
+          {signatures.length > 0 ? (
+            <div className="mt-3 space-y-1.5 border-t border-default pt-3">
+              <p className="flex items-center gap-1.5 text-xs font-medium text-muted">
+                <FileCheck2 size={13} /> Verified Signatures Already on Document
+              </p>
+              {signatures.map((sig) => (
+                <div
+                  key={sig.id}
+                  className="flex items-center justify-between rounded-control border border-default bg-page px-3 py-1.5 text-xs"
+                >
+                  <span className="text-primary">{sig.signerName}</span>
+                  <Badge variant={sig.valid ? 'accent' : 'outline'}>
+                    {sig.valid ? 'Valid' : 'Invalid'}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          ) : null}
+          {statusMessage ? (
             <div className="mt-3">
-              <Badge variant="accent">Signature request queued (mock)</Badge>
+              <Badge variant="accent">{statusMessage}</Badge>
             </div>
           ) : null}
         </Panel>

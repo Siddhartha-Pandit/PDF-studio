@@ -5,6 +5,9 @@ import { WorkerManager } from '@main/workers/workerManager';
 import { DocumentFileService } from './documentFileService';
 import { PdfAnnotationService } from './pdfAnnotationService';
 import { PdfEditingService } from './pdfEditingService';
+import { PdfFormService } from './pdfFormService';
+import { PdfSecurityService } from './pdfSecurityService';
+import { PdfSignatureService } from './pdfSignatureService';
 import { JsonSettingsStore } from './settingsStore';
 import { ThemeService } from './themeService';
 import { WebCaptureService } from './webCaptureService';
@@ -16,6 +19,9 @@ export interface IMainContainer {
   readonly documentFileService: DocumentFileService;
   readonly pdfAnnotationService: PdfAnnotationService;
   readonly pdfEditingService: PdfEditingService;
+  readonly pdfFormService: PdfFormService;
+  readonly pdfSignatureService: PdfSignatureService;
+  readonly pdfSecurityService: PdfSecurityService;
   readonly workerManager: WorkerManager;
   readonly webCaptureService: WebCaptureService;
 }
@@ -31,6 +37,9 @@ export function createMainContainer(): IMainContainer {
   const documentFileService = new DocumentFileService();
   const pdfAnnotationService = new PdfAnnotationService();
   const pdfEditingService = new PdfEditingService();
+  const pdfFormService = new PdfFormService();
+  const pdfSignatureService = new PdfSignatureService();
+  const pdfSecurityService = new PdfSecurityService();
   const workerManager = new WorkerManager();
   const webCaptureService = new WebCaptureService();
 
@@ -41,6 +50,9 @@ export function createMainContainer(): IMainContainer {
     documentFileService,
     pdfAnnotationService,
     pdfEditingService,
+    pdfFormService,
+    pdfSignatureService,
+    pdfSecurityService,
     workerManager,
     webCaptureService,
   };

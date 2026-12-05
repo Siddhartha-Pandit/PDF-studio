@@ -1,8 +1,10 @@
 import type {
   AnnotationExportFormat,
+  IAcroFormField,
   IAnnotationGeometry,
   IAppError,
   IDocumentRecord,
+  ISignatureRecord,
   Result,
   ThemePreference,
 } from '@shared/domain';
@@ -31,6 +33,20 @@ import type {
   SetCropBoxInput,
   SplitDocumentInput,
 } from './editing.contract';
+import type {
+  AddFormFieldInput,
+  ApplyVisualSignatureInput,
+  BatesNumberingInput,
+  DecryptDocumentInput,
+  EncryptDocumentInput,
+  FlattenFormInput,
+  ListFormFieldsInput,
+  ListSignaturesInput,
+  RedactDocumentInput,
+  SanitizeDocumentInput,
+  SetFormFieldInput,
+  SignDocumentInput,
+} from './securityForms.contract';
 import type { ThemeStatePayload } from './theme.contract';
 
 export interface IPdfStudioApi {
@@ -118,5 +134,26 @@ export interface IPdfStudioApi {
     pickConvertSource(): Promise<Result<string | null, IAppError>>;
     pickExportPath(format: string, defaultStem?: string): Promise<Result<string | null, IAppError>>;
     onProgress(listener: (progress: JobProgressPayload) => void): () => void;
+  };
+  readonly forms: {
+    list(input: ListFormFieldsInput): Promise<Result<readonly IAcroFormField[], IAppError>>;
+    setField(input: SetFormFieldInput): Promise<Result<readonly IAcroFormField[], IAppError>>;
+    addField(input: AddFormFieldInput): Promise<Result<IAcroFormField, IAppError>>;
+    flatten(input: FlattenFormInput): Promise<Result<string, IAppError>>;
+  };
+  readonly security: {
+    listSignatures(input: ListSignaturesInput): Promise<Result<readonly ISignatureRecord[], IAppError>>;
+    applyVisualSignature(input: ApplyVisualSignatureInput): Promise<Result<string, IAppError>>;
+    signDocument(
+      input: SignDocumentInput,
+    ): Promise<Result<{ readonly outputPath: string; readonly signature: ISignatureRecord }, IAppError>>;
+    pickCertificate(): Promise<Result<string | null, IAppError>>;
+    encryptDocument(input: EncryptDocumentInput): Promise<Result<string, IAppError>>;
+    decryptDocument(
+      input: DecryptDocumentInput,
+    ): Promise<Result<{ readonly outputPath: string; readonly decrypted: boolean }, IAppError>>;
+    redactDocument(input: RedactDocumentInput): Promise<Result<string, IAppError>>;
+    sanitizeDocument(input: SanitizeDocumentInput): Promise<Result<string, IAppError>>;
+    applyBatesNumbering(input: BatesNumberingInput): Promise<Result<string, IAppError>>;
   };
 }

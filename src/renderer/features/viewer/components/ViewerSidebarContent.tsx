@@ -6,8 +6,8 @@ import {
   Paperclip,
   Search,
 } from 'lucide-react';
-import type { ReactNode } from 'react';
-import type { IOutlineItem, LeftSidebarSection } from '@shared/domain';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { IOutlineItem, ISignatureRecord, LeftSidebarSection } from '@shared/domain';
 import {
   Badge,
   EmptyState,
@@ -57,6 +57,26 @@ export function ViewerSidebarContent({
   } = useViewerStore();
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) ?? null;
+  const isPdfjsBacked = activeTab ? Boolean(pdfjsSessionIds[activeTab.id]) : false;
+  const [realSignatures, setRealSignatures] = useState<readonly ISignatureRecord[]>([]);
+
+  useEffect(() => {
+    const filePath = activeTab?.filePath;
+    if (section !== 'signatures' || !isPdfjsBacked || !activeTab || !filePath || !window.pdfStudio?.security) {
+      return;
+    }
+    let cancelled = false;
+    void window.pdfStudio.security
+      .listSignatures({ documentId: activeTab.id, filePath })
+      .then((res) => {
+        if (!cancelled && res.ok) {
+          setRealSignatures(res.value);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, isPdfjsBacked, section]);
 
   if (section === 'annotations') {
     return <>{annotationsSlot}</>;
@@ -69,8 +89,6 @@ export function ViewerSidebarContent({
       </div>
     );
   }
-
-  const isPdfjsBacked = Boolean(pdfjsSessionIds[activeTab.id]);
 
   switch (section) {
     case 'thumbnails':
@@ -209,16 +227,39 @@ export function ViewerSidebarContent({
         <>
           <Panel.Header title="Signatures" subtitle="Certificate validation" />
           <div className="space-y-2 p-2.5">
-            {MOCK_SIGNATURES.map((sig) => (
-              <ListItem
-                key={sig.id}
-                title={sig.signer}
-                subtitle={`Page ${sig.page} • ${sig.status}`}
-                leading={<FileCheck size={14} />}
-                trailing={<Badge variant="subtle">Valid</Badge>}
-                onClick={() => setCurrentPage(sig.page)}
-              />
-            ))}
+            {isPdfjsBacked ? (
+              realSignatures.length === 0 ? (
+                <EmptyState
+                  title="No digital signatures"
+                  description="Use Fill & Sign to add a visual or X.509 certificate signature."
+                />
+              ) : (
+                realSignatures.map((sig) => (
+                  <ListItem
+                    key={sig.id}
+                    title={sig.signerName}
+                    subtitle={sig.reason}
+                    leading={<FileCheck size={14} />}
+                    trailing={
+                      <Badge variant={sig.valid ? 'accent' : 'outline'}>
+                        {sig.valid ? 'Valid' : 'Invalid'}
+                      </Badge>
+                    }
+                  />
+                ))
+              )
+            ) : (
+              MOCK_SIGNATURES.map((sig) => (
+                <ListItem
+                  key={sig.id}
+                  title={sig.signer}
+                  subtitle={`Page ${sig.page} • ${sig.status}`}
+                  leading={<FileCheck size={14} />}
+                  trailing={<Badge variant="subtle">Valid</Badge>}
+                  onClick={() => setCurrentPage(sig.page)}
+                />
+              ))
+            )}
           </div>
         </>
       );
