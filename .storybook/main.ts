@@ -1,5 +1,8 @@
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { StorybookConfig } from '@storybook/react-vite';
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
 
 const config: StorybookConfig = {
   stories: ['../src/renderer/**/*.stories.@(ts|tsx)'],
@@ -11,8 +14,8 @@ const config: StorybookConfig = {
     config.resolve = config.resolve ?? {};
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),
-      '@shared': resolve(__dirname, '../src/shared'),
-      '@renderer': resolve(__dirname, '../src/renderer'),
+      '@shared': resolve(currentDir, '../src/shared'),
+      '@renderer': resolve(currentDir, '../src/renderer'),
     };
     return config;
   },
