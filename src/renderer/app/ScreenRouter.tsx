@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { AppMode, AppScreenId } from '@shared/domain';
+import type { AppMode, AppScreenId, IBoundingBox, IPageMetrics } from '@shared/domain';
 import { useRendererServices, useTheme } from './providers';
 import { AccessibilityScreen } from '@renderer/features/accessibility';
 import { useAiStore } from '@renderer/features/ai';
@@ -34,6 +34,18 @@ export interface IScreenRouterProps {
   readonly onNavigate: (screen: AppScreenId) => void;
   readonly onToggleSplitView: () => void;
   readonly floatingToolbar: ReactNode;
+  readonly onCaptureTextSelection?: (
+    text: string,
+    pageNumber: number,
+    screenRects: readonly IBoundingBox[],
+    metrics: IPageMetrics,
+    scale: number,
+  ) => void;
+  readonly renderPageOverlay?: (
+    documentId: string,
+    metrics: IPageMetrics,
+    scale: number,
+  ) => ReactNode;
 }
 
 export function ScreenRouter({
@@ -43,6 +55,8 @@ export function ScreenRouter({
   onNavigate,
   onToggleSplitView,
   floatingToolbar,
+  onCaptureTextSelection,
+  renderPageOverlay,
 }: IScreenRouterProps): JSX.Element {
   const { toolRegistry, shortcutRegistry } = useRendererServices();
   const { preference, setTheme } = useTheme();
@@ -70,6 +84,8 @@ export function ScreenRouter({
           onOpenLibrary={() => onNavigate('library')}
           onOpenAllTools={() => onNavigate('all-tools')}
           floatingToolbar={floatingToolbar}
+          onCaptureTextSelection={onCaptureTextSelection}
+          renderPageOverlay={renderPageOverlay}
         />
       );
     case 'library':

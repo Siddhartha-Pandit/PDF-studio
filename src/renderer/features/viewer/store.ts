@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type {
   DocumentLoadErrorKind,
+  IBoundingBox,
   IDocumentRecord,
   IDocumentTab,
   IPdfPageModel,
@@ -34,6 +35,7 @@ export interface IViewerStoreState {
   readonly searching: boolean;
   readonly selectedText: string | null;
   readonly selectedPage: number | null;
+  readonly selectedPdfRects: readonly IBoundingBox[];
   setActiveTab: (id: string) => void;
   openTab: (tab: IDocumentTab) => void;
   closeTab: (id: string) => void;
@@ -47,7 +49,12 @@ export interface IViewerStoreState {
   setViewStatus: (status: ScreenViewStatus, errorKind?: DocumentLoadErrorKind) => void;
   setSearchQuery: (query: string) => void;
   runSearch: (query: string) => Promise<void>;
-  setSelectedText: (text: string | null, page?: number | null) => void;
+  setSelectedText: (
+    text: string | null,
+    page?: number | null,
+    pdfRects?: readonly IBoundingBox[],
+  ) => void;
+  updateActiveTabFilePath: (filePath: string) => void;
   refreshRecents: () => Promise<void>;
   openFromDialog: () => Promise<void>;
   openFilePath: (filePath: string, password?: string) => Promise<void>;
@@ -170,6 +177,7 @@ export const useViewerStore = create<IViewerStoreState>((set, get) => {
     searching: false,
     selectedText: null,
     selectedPage: null,
+    selectedPdfRects: [],
 
     setActiveTab: (id) => set({ activeTabId: id, viewStatus: 'ready', searchResults: [] }),
 
@@ -301,8 +309,18 @@ export const useViewerStore = create<IViewerStoreState>((set, get) => {
       set({ searchResults: mockHits, searching: false });
     },
 
-    setSelectedText: (selectedText, selectedPage = null) =>
-      set({ selectedText, selectedPage }),
+    setSelectedText: (selectedText, selectedPage = null, selectedPdfRects = []) =>
+      set({ selectedText, selectedPage, selectedPdfRects }),
+
+    updateActiveTabFilePath: (filePath) =>
+      set((state) => ({
+        tabs: updateActiveTab(state.tabs, state.activeTabId, (tab) => ({
+          ...tab,
+          filePath,
+          title: filePath.split(/[\\/]/).pop() ?? tab.title,
+          dirty: false,
+        })),
+      })),
 
     refreshRecents: async () => {
       const bridge = window.pdfStudio?.document;

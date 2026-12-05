@@ -1,4 +1,5 @@
 import type { IMainContainer } from '@main/services/container';
+import { registerAnnotationIpc } from './annotation.ipc';
 import { registerAppIpc } from './app.ipc';
 import { registerDocumentIpc } from './document.ipc';
 import { registerThemeIpc } from './theme.ipc';
@@ -15,6 +16,7 @@ export function registerAllIpc(
       documentRepository: container.documentRepository,
       consumePendingPaths,
     }),
+    registerAnnotationIpc(container.pdfAnnotationService),
   ];
 
   return () => {

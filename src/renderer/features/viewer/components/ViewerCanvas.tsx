@@ -8,7 +8,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import type { AppMode, IDocumentTab, IPdfPageModel, ViewMode } from '@shared/domain';
+import type {
+  AppMode,
+  IBoundingBox,
+  IDocumentTab,
+  IPageMetrics,
+  IPdfPageModel,
+  ViewMode,
+} from '@shared/domain';
 import {
   Badge,
   Button,
@@ -30,6 +37,18 @@ export interface IViewerCanvasProps {
   readonly onOpenLibrary: () => void;
   readonly onOpenAllTools: () => void;
   readonly floatingToolbar?: ReactNode;
+  readonly onCaptureTextSelection?: (
+    text: string,
+    pageNumber: number,
+    screenRects: readonly IBoundingBox[],
+    metrics: IPageMetrics,
+    scale: number,
+  ) => void;
+  readonly renderPageOverlay?: (
+    documentId: string,
+    metrics: IPageMetrics,
+    scale: number,
+  ) => ReactNode;
 }
 
 const VIRTUAL_OVERSCAN = 2;
@@ -41,6 +60,8 @@ export function ViewerCanvas({
   onOpenLibrary,
   onOpenAllTools,
   floatingToolbar,
+  onCaptureTextSelection,
+  renderPageOverlay,
 }: IViewerCanvasProps): JSX.Element {
   const {
     tabs,
@@ -302,7 +323,14 @@ export function ViewerCanvas({
               scale={computeEffectiveScale(activeTab)}
               mode={mode}
               onSelectPage={setCurrentPage}
-              onTextSelected={(text, pageNum) => setSelectedText(text, pageNum)}
+              onTextSelected={(text, pageNum, screenRects, metrics, usedScale) => {
+                if (onCaptureTextSelection) {
+                  onCaptureTextSelection(text, pageNum, screenRects, metrics, usedScale);
+                } else {
+                  setSelectedText(text, pageNum);
+                }
+              }}
+              renderPageOverlay={renderPageOverlay}
             />
             {splitView ? (
               <PagePane
@@ -311,7 +339,14 @@ export function ViewerCanvas({
                 scale={computeEffectiveScale(tabs[1] ?? activeTab)}
                 mode={mode}
                 onSelectPage={setCurrentPage}
-                onTextSelected={(text, pageNum) => setSelectedText(text, pageNum)}
+                onTextSelected={(text, pageNum, screenRects, metrics, usedScale) => {
+                  if (onCaptureTextSelection) {
+                    onCaptureTextSelection(text, pageNum, screenRects, metrics, usedScale);
+                  } else {
+                    setSelectedText(text, pageNum);
+                  }
+                }}
+                renderPageOverlay={renderPageOverlay}
               />
             ) : null}
           </div>
@@ -327,7 +362,18 @@ interface IPagePaneProps {
   readonly scale: number;
   readonly mode: AppMode;
   readonly onSelectPage: (pageNumber: number) => void;
-  readonly onTextSelected: (text: string, pageNumber: number) => void;
+  readonly onTextSelected: (
+    text: string,
+    pageNumber: number,
+    screenRects: readonly IBoundingBox[],
+    metrics: IPageMetrics,
+    scale: number,
+  ) => void;
+  readonly renderPageOverlay?: (
+    documentId: string,
+    metrics: IPageMetrics,
+    scale: number,
+  ) => ReactNode;
 }
 
 function PagePane({
@@ -337,6 +383,7 @@ function PagePane({
   mode,
   onSelectPage,
   onTextSelected,
+  renderPageOverlay,
 }: IPagePaneProps): JSX.Element {
   const paneRef = useRef<HTMLDivElement | null>(null);
   const [visibleRange, setVisibleRange] = useState<{ min: number; max: number }>({
@@ -412,24 +459,47 @@ function PagePane({
               pageNumber={page.pageNumber}
               widthPt={page.widthPt}
               heightPt={page.heightPt}
+              rotation={page.rotation}
               scale={scale}
               isActivePage={page.pageNumber === doc.currentPage}
               isVisibleInWindow={isVisibleInWindow}
               onSelectPage={onSelectPage}
               onTextSelected={onTextSelected}
+              renderOverlay={
+                renderPageOverlay
+                  ? (metrics, pageScale) => renderPageOverlay(doc.id, metrics, pageScale)
+                  : undefined
+              }
             />
           );
         }
+
+        const mockMetrics: IPageMetrics = {
+          pageNumber: page.pageNumber,
+          widthPt: page.widthPt,
+          heightPt: page.heightPt,
+          rotation: page.rotation,
+        };
 
         return (
           <article
             key={`${doc.id}-${page.pageNumber}`}
             data-page-number={page.pageNumber}
             onClick={() => onSelectPage(page.pageNumber)}
-            onMouseUp={() => {
-              const selection = window.getSelection()?.toString().trim() ?? '';
-              if (selection.length > 0) {
-                onTextSelected(selection, page.pageNumber);
+            onMouseUp={(event) => {
+              const selection = window.getSelection();
+              const text = selection?.toString().trim() ?? '';
+              if (text.length > 0 && selection && selection.rangeCount > 0) {
+                const box = event.currentTarget.getBoundingClientRect();
+                const rects = Array.from(selection.getRangeAt(0).getClientRects())
+                  .filter((r) => r.width >= 1 && r.height >= 1)
+                  .map((r) => ({
+                    x: r.left - box.left,
+                    y: r.top - box.top,
+                    width: r.width,
+                    height: r.height,
+                  }));
+                onTextSelected(text, page.pageNumber, rects, mockMetrics, doc.zoomPercent / 100);
               }
             }}
             style={{
@@ -437,10 +507,11 @@ function PagePane({
               transformOrigin: 'top center',
             }}
             className={cn(
-              'w-full max-w-2xl rounded-control border bg-page p-8 shadow-elevated transition-shadow',
+              'relative w-full max-w-2xl rounded-control border bg-page p-8 shadow-elevated transition-shadow',
               page.pageNumber === doc.currentPage ? 'border-accent' : 'border-default',
             )}
           >
+            {renderPageOverlay ? renderPageOverlay(doc.id, mockMetrics, doc.zoomPercent / 100) : null}
             <div className="mb-4 flex items-center justify-between border-b border-default pb-2 text-xs text-muted">
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <BookOpen size={13} aria-hidden="true" />

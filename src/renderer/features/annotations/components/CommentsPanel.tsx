@@ -30,6 +30,7 @@ export function CommentsPanel({
       quote: `Page ${currentPage} comment`,
       comment: text,
       author: 'You',
+      rects: [{ x: 72, y: 700, width: 26, height: 26 }],
     });
     setDraft('');
   };

@@ -10,17 +10,22 @@ import {
   PanelLeft,
   PanelRight,
   Paperclip,
+  Save,
   Search,
   Share2,
   Sun,
 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type {
-  AnnotationType,
-  AppMode,
-  LeftSidebarSection,
-  RightPanelSection,
-  ThemePreference,
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CommandStack,
+  type AnnotationType,
+  type AppMode,
+  type IAnnotationGeometry,
+  type IBoundingBox,
+  type IPageMetrics,
+  type LeftSidebarSection,
+  type RightPanelSection,
+  type ThemePreference,
 } from '@shared/domain';
 import {
   Button,
@@ -43,7 +48,9 @@ import {
   AnnotationsSidebarPanel,
   AnnotationToolbar,
   CommentsPanel,
+  PdfAnnotationOverlay,
   SelectionFloatingToolbar,
+  screenRectToPdfRect,
   useAnnotationStore,
 } from '@renderer/features/annotations';
 import { CommandPalette } from '@renderer/features/command-palette';
@@ -87,6 +94,7 @@ export function AppShell(): JSX.Element {
   }>({ open: false, term: '', tab: 'define' });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toolsRegisteredRef = useRef(false);
+  const commandStack = useMemo(() => new CommandStack(modeController), [modeController]);
 
   const activeTab = viewer.tabs.find((tab) => tab.id === viewer.activeTabId) ?? null;
 
@@ -122,6 +130,14 @@ export function AppShell(): JSX.Element {
   }
 
   useEffect(() => modeController.subscribe(setMode), [modeController]);
+
+  // Load real PDF annotations from disk whenever a PDF.js-backed tab opens/activates.
+  useEffect(() => {
+    if (activeTab && viewer.pdfjsSessionIds[activeTab.id]) {
+      void annotationStore.loadDocumentAnnotations(activeTab.id, activeTab.filePath);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab?.id, activeTab?.filePath]);
 
   // Hydrate recents and handle OS "Open With" file paths on startup & runtime.
   useEffect(() => {
@@ -160,7 +176,63 @@ export function AppShell(): JSX.Element {
     void modeController.exitEditMode({ hasUnsavedChanges: false });
   }, [mode, modeController, activeTab, workspace]);
 
+  const executeAddAnnotation = useCallback(
+    (item: Omit<IAnnotationGeometry, 'id' | 'createdAt'>) => {
+      const cmd = annotationStore.createAddCommand(item);
+      void commandStack.execute(cmd).then((res) => {
+        if (res.ok && activeTab && viewer.pdfjsSessionIds[activeTab.id]) {
+          viewer.setDirty(true);
+        }
+      });
+    },
+    [annotationStore, commandStack, activeTab, viewer],
+  );
+
+  const handleSavePdf = useCallback(async () => {
+    if (!activeTab) return;
+    const bridge = window.pdfStudio?.document;
+    const docAnnots = annotationStore.annotations.filter((a) => a.documentId === activeTab.id);
+    if (!bridge || !viewer.pdfjsSessionIds[activeTab.id]) {
+      viewer.setDirty(false);
+      setToastMessage('Sample annotations saved in session');
+      return;
+    }
+    const res = await bridge.saveAnnotations(activeTab.id, activeTab.filePath, docAnnots);
+    if (res.ok) {
+      viewer.setDirty(false);
+      setToastMessage(`Saved PDF annotations to ${activeTab.title}`);
+    } else {
+      setToastMessage(res.error.message);
+    }
+  }, [activeTab, annotationStore.annotations, viewer]);
+
+  const handleSavePdfAs = useCallback(async () => {
+    if (!activeTab) return;
+    const bridge = window.pdfStudio?.document;
+    if (!bridge || !viewer.pdfjsSessionIds[activeTab.id]) return;
+    const docAnnots = annotationStore.annotations.filter((a) => a.documentId === activeTab.id);
+    const res = await bridge.saveAnnotationsAs(activeTab.id, activeTab.filePath, docAnnots);
+    if (res.ok && res.value) {
+      viewer.updateActiveTabFilePath(res.value);
+      setToastMessage(`Saved copy to ${res.value}`);
+    } else if (!res.ok) {
+      setToastMessage(res.error.message);
+    }
+  }, [activeTab, annotationStore.annotations, viewer]);
+
   useHotkey(shortcutRegistry.get('mode.toggleEdit').currentCombo, handleToggleMode);
+  useHotkey(shortcutRegistry.get('file.save').currentCombo, () => {
+    void handleSavePdf();
+  });
+  useHotkey(shortcutRegistry.get('file.saveAs').currentCombo, () => {
+    void handleSavePdfAs();
+  });
+  useHotkey(shortcutRegistry.get('edit.undo').currentCombo, () => {
+    void commandStack.undo();
+  });
+  useHotkey(shortcutRegistry.get('edit.redo').currentCombo, () => {
+    void commandStack.redo();
+  });
   useHotkey(shortcutRegistry.get('file.open').currentCombo, () => {
     workspace.setActiveScreen('viewer');
     void viewer.openFromDialog();
@@ -203,7 +275,11 @@ export function AppShell(): JSX.Element {
       onHighlight={(color) => {
         annotationStore.setActiveColor(color);
         if (activeTab) {
-          annotationStore.addAnnotation({
+          const rects =
+            viewer.selectedPdfRects.length > 0
+              ? viewer.selectedPdfRects
+              : [{ x: 72, y: 680, width: 260, height: 18 }];
+          executeAddAnnotation({
             documentId: activeTab.id,
             pageNumber: viewer.selectedPage ?? activeTab.currentPage,
             type: 'highlight',
@@ -211,6 +287,7 @@ export function AppShell(): JSX.Element {
             quote: viewer.selectedText ?? '',
             comment: '',
             author: 'You',
+            rects,
           });
         }
         viewer.setSelectedText(null);
@@ -218,7 +295,11 @@ export function AppShell(): JSX.Element {
       }}
       onAnnotate={(type) => {
         if (activeTab) {
-          annotationStore.addAnnotation({
+          const rects =
+            viewer.selectedPdfRects.length > 0
+              ? viewer.selectedPdfRects
+              : [{ x: 72, y: 680, width: 260, height: 18 }];
+          executeAddAnnotation({
             documentId: activeTab.id,
             pageNumber: viewer.selectedPage ?? activeTab.currentPage,
             type,
@@ -226,6 +307,7 @@ export function AppShell(): JSX.Element {
             quote: viewer.selectedText ?? '',
             comment: type === 'note' ? 'New note' : '',
             author: 'You',
+            rects,
           });
         }
         viewer.setSelectedText(null);
@@ -273,6 +355,12 @@ export function AppShell(): JSX.Element {
                       }}
                     >
                       Open PDF... <Menu.Shortcut>Ctrl+O</Menu.Shortcut>
+                    </Menu.Item>
+                    <Menu.Item onSelect={() => void handleSavePdf()}>
+                      Save PDF <Menu.Shortcut>Ctrl+S</Menu.Shortcut>
+                    </Menu.Item>
+                    <Menu.Item onSelect={() => void handleSavePdfAs()}>
+                      Save As... <Menu.Shortcut>Ctrl+Shift+S</Menu.Shortcut>
                     </Menu.Item>
                     <Menu.Item onSelect={() => workspace.setActiveScreen('library')}>
                       Library &amp; Recents
@@ -346,6 +434,17 @@ export function AppShell(): JSX.Element {
               />
 
               <Toolbar.Group label="Mode and utilities">
+                <Tooltip content="Save PDF annotations (Ctrl+S)">
+                  <IconButton
+                    aria-label="Save PDF"
+                    size="sm"
+                    disabled={!activeTab}
+                    onClick={() => void handleSavePdf()}
+                  >
+                    <Save size={15} />
+                  </IconButton>
+                </Tooltip>
+
                 <Button
                   size="sm"
                   variant={mode === 'edit' ? 'primary' : 'secondary'}
@@ -432,6 +531,11 @@ export function AppShell(): JSX.Element {
                 <AnnotationToolbar
                   tools={annotateTools}
                   activeToolId={annotationStore.activeTool}
+                  activeColor={annotationStore.activeColor}
+                  activeStampLabel={annotationStore.activeStampLabel}
+                  onSelectColor={annotationStore.setActiveColor}
+                  onSelectStampLabel={annotationStore.setActiveStampLabel}
+                  onClearTool={() => annotationStore.setActiveTool(null)}
                   onRunTool={(tool) => void tool.run()}
                 />
               )
@@ -488,6 +592,29 @@ export function AppShell(): JSX.Element {
             onNavigate={workspace.setActiveScreen}
             onToggleSplitView={workspace.toggleSplitView}
             floatingToolbar={floatingToolbar}
+            onCaptureTextSelection={(text, pageNum, screenRects, metrics, scale) => {
+              const pdfRects = screenRects.map((rect: IBoundingBox) =>
+                screenRectToPdfRect(rect, metrics, scale),
+              );
+              viewer.setSelectedText(text, pageNum, pdfRects);
+            }}
+            renderPageOverlay={(documentId: string, metrics: IPageMetrics, scale: number) => (
+              <PdfAnnotationOverlay
+                documentId={documentId}
+                pageNumber={metrics.pageNumber}
+                pageMetrics={metrics}
+                scale={scale}
+                annotations={annotationStore.annotations.filter(
+                  (ann) => ann.documentId === documentId && ann.pageNumber === metrics.pageNumber,
+                )}
+                activeTool={mode === 'read' ? annotationStore.activeTool : null}
+                activeColor={annotationStore.activeColor}
+                activeStampLabel={annotationStore.activeStampLabel}
+                selectedAnnotationId={annotationStore.selectedAnnotationId}
+                onSelectAnnotation={annotationStore.setSelectedAnnotationId}
+                onCreateAnnotation={executeAddAnnotation}
+              />
+            )}
           />
 
           {!workspace.focusMode &&
@@ -586,6 +713,7 @@ export function AppShell(): JSX.Element {
         <AnnotationExportDialog
           open={workspace.annotationExportOpen}
           onOpenChange={workspace.setAnnotationExportOpen}
+          documentId={activeTab?.id ?? null}
         />
 
         <LookupPopover

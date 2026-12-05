@@ -1,10 +1,13 @@
-import { Download, Highlighter, Trash2 } from 'lucide-react';
+import { Download, Highlighter, Tag, Trash2 } from 'lucide-react';
 import {
+  ANNOTATION_COLORS,
   ANNOTATION_COLOR_MAP,
   Badge,
   Button,
+  ColorSwatch,
   EmptyState,
   IconButton,
+  Input,
   Panel,
 } from '@renderer/design-system';
 import { useAnnotationStore } from '../store';
@@ -20,16 +23,35 @@ export function AnnotationsSidebarPanel({
   onJumpToPage,
   onOpenExport,
 }: IAnnotationsSidebarPanelProps): JSX.Element {
-  const { annotations, removeAnnotation } = useAnnotationStore();
-  const docAnnotations = documentId
+  const {
+    annotations,
+    selectedAnnotationId,
+    tagFilter,
+    colorFilter,
+    setSelectedAnnotationId,
+    setTagFilter,
+    setColorFilter,
+    updateTag,
+    removeAnnotation,
+  } = useAnnotationStore();
+
+  const baseList = documentId
     ? annotations.filter((item) => item.documentId === documentId)
     : annotations;
+
+  const filtered = baseList.filter((item) => {
+    if (colorFilter !== 'all' && item.color !== colorFilter) return false;
+    if (tagFilter.trim() && !(item.tag ?? '').toLowerCase().includes(tagFilter.trim().toLowerCase())) {
+      return false;
+    }
+    return true;
+  });
 
   return (
     <>
       <Panel.Header
         title="Annotations"
-        subtitle={`${docAnnotations.length} items`}
+        subtitle={`${filtered.length} of ${baseList.length}`}
         actions={
           <Button
             size="sm"
@@ -41,20 +63,60 @@ export function AnnotationsSidebarPanel({
           </Button>
         }
       />
+
+      <div className="space-y-2 border-b border-default p-2.5">
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant={colorFilter === 'all' ? 'subtle' : 'ghost'}
+            onClick={() => setColorFilter('all')}
+            className="h-6 px-2 text-xs"
+          >
+            All
+          </Button>
+          {ANNOTATION_COLORS.map((swatch) => (
+            <ColorSwatch
+              key={swatch.id}
+              size="sm"
+              color={swatch.hex}
+              label={`Filter ${swatch.id}`}
+              selected={colorFilter === swatch.id}
+              onClick={() =>
+                setColorFilter(colorFilter === swatch.id ? 'all' : swatch.id)
+              }
+            />
+          ))}
+        </div>
+
+        <Input
+          size="sm"
+          aria-label="Filter by tag"
+          placeholder="Filter by tag..."
+          value={tagFilter}
+          onChange={(e) => setTagFilter(e.target.value)}
+        />
+      </div>
+
       <div className="space-y-2 p-2.5">
-        {docAnnotations.length === 0 ? (
+        {filtered.length === 0 ? (
           <EmptyState
             icon={<Highlighter size={18} />}
-            title="No annotations yet"
-            description="Select text on any page to highlight or attach a note."
+            title="No annotations"
+            description="Select text or choose an annotation tool from the Read toolbar."
           />
         ) : (
-          docAnnotations.map((item) => {
+          filtered.map((item) => {
             const swatch = ANNOTATION_COLOR_MAP[item.color];
+            const isSelected = item.id === selectedAnnotationId;
             return (
               <div
                 key={item.id}
-                className="rounded-control border border-default bg-surface p-2.5 text-sm"
+                onClick={() => setSelectedAnnotationId(item.id)}
+                className={`rounded-control border p-2.5 text-sm transition-colors ${
+                  isSelected
+                    ? 'border-accent bg-accent-subtle'
+                    : 'border-default bg-surface'
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <Button
@@ -78,15 +140,24 @@ export function AnnotationsSidebarPanel({
                     <Trash2 size={13} />
                   </IconButton>
                 </div>
+
                 <p className="mt-1.5 text-xs font-medium text-primary">"{item.quote}"</p>
                 {item.comment ? (
                   <p className="mt-1 text-xs text-secondary">{item.comment}</p>
                 ) : null}
-                {item.tag ? (
-                  <div className="mt-2">
-                    <Badge variant="neutral">{item.tag}</Badge>
-                  </div>
-                ) : null}
+
+                <div className="mt-2 flex items-center gap-1.5">
+                  <Tag size={12} className="shrink-0 text-muted" aria-hidden="true" />
+                  <Input
+                    size="sm"
+                    aria-label={`Tag for ${item.id}`}
+                    placeholder="Add tag..."
+                    value={item.tag ?? ''}
+                    onChange={(e) => updateTag(item.id, e.target.value)}
+                    className="h-6 px-1.5 text-xs"
+                  />
+                  {item.tag ? <Badge variant="neutral">{item.tag}</Badge> : null}
+                </div>
               </div>
             );
           })

@@ -4,7 +4,11 @@ import {
   type IPdfStudioApi,
   type ThemeStatePayload,
 } from '@shared/contracts';
-import type { ThemePreference } from '@shared/domain';
+import type {
+  AnnotationExportFormat,
+  IAnnotationGeometry,
+  ThemePreference,
+} from '@shared/domain';
 
 const pdfStudioApi: IPdfStudioApi = {
   theme: {
@@ -57,6 +61,49 @@ const pdfStudioApi: IPdfStudioApi = {
         return null;
       }
     },
+    saveAnnotations: (documentId, filePath, annotations) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_SAVE, {
+        documentId,
+        filePath,
+        annotations,
+      }),
+    saveAnnotationsAs: (documentId, filePath, annotations) =>
+      ipcRenderer.invoke(IPC_CHANNELS.DOCUMENT_SAVE_AS, {
+        documentId,
+        filePath,
+        annotations,
+      }),
+  },
+  annotation: {
+    list: (documentId: string, filePath?: string, pageNumber?: number) =>
+      ipcRenderer.invoke(IPC_CHANNELS.ANNOTATION_LIST, {
+        documentId,
+        filePath,
+        pageNumber,
+      }),
+    create: (input: Omit<IAnnotationGeometry, 'id' | 'createdAt'> & { readonly filePath?: string }) =>
+      ipcRenderer.invoke(IPC_CHANNELS.ANNOTATION_CREATE, input),
+    update: (documentId, annotationId, patch) =>
+      ipcRenderer.invoke(IPC_CHANNELS.ANNOTATION_UPDATE, {
+        documentId,
+        annotationId,
+        ...patch,
+      }),
+    delete: (documentId, annotationId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.ANNOTATION_DELETE, {
+        documentId,
+        annotationId,
+      }),
+    exportText: (
+      documentId: string,
+      format: AnnotationExportFormat,
+      annotations?: readonly IAnnotationGeometry[],
+    ) =>
+      ipcRenderer.invoke(IPC_CHANNELS.ANNOTATION_EXPORT, {
+        documentId,
+        format,
+        annotations,
+      }),
   },
 };
 

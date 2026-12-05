@@ -41,14 +41,18 @@ export {
 } from './document.contract';
 export {
   AnnotationColorSchema,
+  AnnotationGeometrySchema,
   AnnotationTypeSchema,
   CreateAnnotationInputSchema,
   DeleteAnnotationInputSchema,
   ExportAnnotationsInputSchema,
+  InkPointSchema,
   ListAnnotationsInputSchema,
+  SaveAnnotatedPdfInputSchema,
   UpdateAnnotationInputSchema,
   type CreateAnnotationInput,
   type ExportAnnotationsInput,
+  type SaveAnnotatedPdfInput,
   type UpdateAnnotationInput,
 } from './annotation.contract';
 export {

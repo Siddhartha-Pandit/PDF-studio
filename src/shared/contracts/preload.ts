@@ -1,4 +1,11 @@
-import type { IAppError, IDocumentRecord, Result, ThemePreference } from '@shared/domain';
+import type {
+  AnnotationExportFormat,
+  IAnnotationGeometry,
+  IAppError,
+  IDocumentRecord,
+  Result,
+  ThemePreference,
+} from '@shared/domain';
 import type { AppInfoPayload } from './app.contract';
 import type { OpenedDocumentDescriptor } from './document.contract';
 import type { ThemeStatePayload } from './theme.contract';
@@ -30,5 +37,36 @@ export interface IPdfStudioApi {
     consumePendingOpen(): Promise<Result<readonly string[], IAppError>>;
     onOpenedFromOs(listener: (filePath: string) => void): () => void;
     getPathForFile(file: File): string | null;
+    saveAnnotations(
+      documentId: string,
+      filePath: string,
+      annotations: readonly IAnnotationGeometry[],
+    ): Promise<Result<string, IAppError>>;
+    saveAnnotationsAs(
+      documentId: string,
+      filePath: string,
+      annotations: readonly IAnnotationGeometry[],
+    ): Promise<Result<string | null, IAppError>>;
+  };
+  readonly annotation: {
+    list(
+      documentId: string,
+      filePath?: string,
+      pageNumber?: number,
+    ): Promise<Result<readonly IAnnotationGeometry[], IAppError>>;
+    create(
+      input: Omit<IAnnotationGeometry, 'id' | 'createdAt'> & { readonly filePath?: string },
+    ): Promise<Result<IAnnotationGeometry, IAppError>>;
+    update(
+      documentId: string,
+      annotationId: string,
+      patch: Partial<Pick<IAnnotationGeometry, 'comment' | 'color' | 'tag'>>,
+    ): Promise<Result<IAnnotationGeometry, IAppError>>;
+    delete(documentId: string, annotationId: string): Promise<Result<void, IAppError>>;
+    exportText(
+      documentId: string,
+      format: AnnotationExportFormat,
+      annotations?: readonly IAnnotationGeometry[],
+    ): Promise<Result<string, IAppError>>;
   };
 }

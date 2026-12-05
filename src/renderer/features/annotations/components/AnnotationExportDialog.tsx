@@ -8,25 +8,40 @@ import { useAnnotationStore } from '../store';
 export interface IAnnotationExportDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  readonly documentId?: string | null;
 }
 
 export function AnnotationExportDialog({
   open,
   onOpenChange,
+  documentId,
 }: IAnnotationExportDialogProps): JSX.Element {
   const { annotations } = useAnnotationStore();
   const [format, setFormat] = useState<AnnotationExportFormat>('markdown');
   const [preview, setPreview] = useState('');
   const [copied, setCopied] = useState(false);
 
+  const docAnnotations = documentId
+    ? annotations.filter((a) => a.documentId === documentId)
+    : annotations;
+
   useEffect(() => {
     if (!open) return;
-    void mockAnnotationService.exportAnnotations(annotations, format).then((res) => {
+    const bridge = window.pdfStudio?.annotation;
+    if (bridge && documentId) {
+      void bridge.exportText(documentId, format, docAnnotations).then((res) => {
+        if (res.ok) {
+          setPreview(res.value);
+        }
+      });
+      return;
+    }
+    void mockAnnotationService.exportAnnotations(docAnnotations, format).then((res) => {
       if (res.ok) {
         setPreview(res.value);
       }
     });
-  }, [open, annotations, format]);
+  }, [open, documentId, docAnnotations, format]);
 
   const handleCopy = (): void => {
     void navigator.clipboard?.writeText(preview);

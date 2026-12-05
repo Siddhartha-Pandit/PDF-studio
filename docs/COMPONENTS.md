@@ -44,6 +44,8 @@
 | `DocumentFileService` | `src/main/services/documentFileService.ts` | Inspects PDFs, computes fingerprints, reads bytes and byte ranges | `inspectPdf(path)`, `readFullBytes(path)`, `readRange(path, offset, len)` | `await documentFileService.inspectPdf(filePath)` |
 | `FileDocumentRepository` | `src/main/db/documentRepository.ts` | Atomic JSON `IDocumentRepository` for recents, library, and versions | `listRecent()`, `getById()`, `upsertDocument()`, `listVersions()` | `await documentRepository.listRecent(15)` |
 | `registerDocumentIpc` | `src/main/ipc/document.ipc.ts` | Zod-validated document open dialog, path, byte-range, recents, OS open-with IPC | `(deps) => cleanupFn` | `registerDocumentIpc(deps)` |
+| `PdfAnnotationService` | `src/main/services/pdfAnnotationService.ts` | Reads/writes real PDF `/Annots` via `pdf-lib` with atomic `temp -> rename` save | `loadFromPdfFile()`, `readAnnotations()`, `createAnnotation()`, `saveAnnotationsToFile()` | `await pdfAnnotationService.saveAnnotationsToFile(...)` |
+| `registerAnnotationIpc` | `src/main/ipc/annotation.ipc.ts` | Zod-validated `annotation:*` and `document:save` / `document:saveAs` IPC | `(annotationService) => cleanupFn` | `registerAnnotationIpc(container.pdfAnnotationService)` |
 
 ---
 
@@ -107,7 +109,7 @@
 All feature modules expose their public API strictly through `index.ts` and consume mock services behind `src/shared/domain` interfaces:
 
 - `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `PdfPageView`, `PdfThumbnailItem`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `pdfjsEngine` (`PdfjsEngine`), `useViewerStore`, `mockDocumentService`
-- `annotations` (`src/renderer/features/annotations/index.ts`): `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `useAnnotationStore`, `mockAnnotationService`
+- `annotations` (`src/renderer/features/annotations/index.ts`): `PdfAnnotationOverlay`, `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `screenPointToPdfPoint`, `pdfPointToScreenPoint`, `screenRectToPdfRect`, `pdfRectToScreenRect`, `domSelectionToScreenRects`, `useAnnotationStore`, `mockAnnotationService`
 - `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `PropertiesPanel`
 - `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
 - `ai` (`src/renderer/features/ai/index.ts`): `AiAssistantPanel`, `useAiStore`, `mockAiAssistantService`

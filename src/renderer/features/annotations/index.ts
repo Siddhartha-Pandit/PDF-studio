@@ -1,5 +1,21 @@
 export { mockAnnotationService, MockAnnotationService } from './services';
-export { useAnnotationStore, type IAnnotationStoreState } from './store';
+export {
+  getDocumentAnnotations,
+  useAnnotationStore,
+  type IAnnotationStoreState,
+} from './store';
+export {
+  domSelectionToScreenRects,
+  pdfPointToScreenPoint,
+  pdfRectToScreenRect,
+  screenPointToPdfPoint,
+  screenRectToPdfRect,
+  type IScreenPoint,
+} from './coordinateMapping';
+export {
+  PdfAnnotationOverlay,
+  type IPdfAnnotationOverlayProps,
+} from './components/PdfAnnotationOverlay';
 export {
   SelectionFloatingToolbar,
   type ISelectionFloatingToolbarProps,

@@ -2,6 +2,7 @@ import { app } from 'electron';
 import type { IDocumentRepository, ISettingsStore } from '@shared/domain';
 import { FileDocumentRepository } from '@main/db/documentRepository';
 import { DocumentFileService } from './documentFileService';
+import { PdfAnnotationService } from './pdfAnnotationService';
 import { JsonSettingsStore } from './settingsStore';
 import { ThemeService } from './themeService';
 
@@ -10,6 +11,7 @@ export interface IMainContainer {
   readonly themeService: ThemeService;
   readonly documentRepository: IDocumentRepository;
   readonly documentFileService: DocumentFileService;
+  readonly pdfAnnotationService: PdfAnnotationService;
 }
 
 /**
@@ -21,11 +23,13 @@ export function createMainContainer(): IMainContainer {
   const themeService = new ThemeService(settingsStore);
   const documentRepository = new FileDocumentRepository(userDataDir);
   const documentFileService = new DocumentFileService();
+  const pdfAnnotationService = new PdfAnnotationService();
 
   return {
     settingsStore,
     themeService,
     documentRepository,
     documentFileService,
+    pdfAnnotationService,
   };
 }
