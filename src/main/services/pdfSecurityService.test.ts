@@ -114,8 +114,14 @@ describe('PdfSecurityService', () => {
       }
     }
 
-    expect(combinedDecodedStreams).not.toContain('SECRET-SSN-987-65-4321');
-    expect(combinedDecodedStreams).toContain('PUBLIC-HEADER-OK');
+    const decodedWithHexStrings = combinedDecodedStreams.replace(
+      /<([0-9a-fA-F]{4,})>/g,
+      (_m, hex: string) => Buffer.from(hex, 'hex').toString('latin1'),
+    );
+
+    expect(decodedWithHexStrings).not.toContain('SECRET-SSN-987-65-4321');
+    expect(decodedWithHexStrings).not.toContain('5345435245542D53534E');
+    expect(decodedWithHexStrings).toContain('PUBLIC-HEADER-OK');
   });
 
   it('sanitizes metadata, JavaScript actions, and hidden layers, and stamps Bates numbers', async () => {

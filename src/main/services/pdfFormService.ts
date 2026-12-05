@@ -152,6 +152,15 @@ export class PdfFormService {
       const bytes = toUint8Array(await readFile(resolved));
       const doc = await PDFDocument.load(bytes);
       const form = doc.getForm();
+      const pages = doc.getPages();
+      for (const field of [...form.getFields()]) {
+        if (field instanceof PDFSignature) {
+          for (const page of pages) {
+            page.node.removeAnnot(field.ref);
+          }
+          form.acroForm.removeField(field.acroField);
+        }
+      }
       try {
         form.updateFieldAppearances();
       } catch {

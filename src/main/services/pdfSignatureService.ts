@@ -349,7 +349,7 @@ export class PdfSignatureService {
       const { x, y, width, height } = input.bbox;
       if (input.pngDataUrl) {
         const base64 = input.pngDataUrl.replace(/^data:image\/\w+;base64,/, '');
-        const img = await doc.embedPng(Buffer.from(base64, 'base64'));
+        const img = await doc.embedPng(toUint8Array(Buffer.from(base64, 'base64')));
         page.drawImage(img, { x, y, width, height });
       } else if (input.typedText && input.typedText.trim().length > 0) {
         const font = await doc.embedFont(StandardFonts.TimesRomanItalic);

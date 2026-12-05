@@ -127,9 +127,18 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `library` (`src/renderer/features/library/index.ts`): `LibraryScreen`
 - `organize` (`src/renderer/features/organize/index.ts`): `MergeScreen`, `OrganizePagesScreen`
 - `compare` (`src/renderer/features/compare/index.ts`): `CompareScreen`
-- `security` (`src/renderer/features/security/index.ts`): `RedactScreen`, `ProtectScreen`
-- `forms` (`src/renderer/features/forms/index.ts`): `FormBuilderScreen`
-- `signatures` (`src/renderer/features/signatures/index.ts`): `FillSignScreen`, `RequestSignaturesScreen`
+- `security` (`src/renderer/features/security/index.ts`): `RedactScreen`, `ProtectScreen` (Encrypt/Unlock AES-256 & 128-bit RC4, Sanitize, Bates Numbering)
+- `forms` (`src/renderer/features/forms/index.ts`): `FormBuilderScreen` (AcroForm list/add/fill/flatten via `PdfFormService`)
+- `signatures` (`src/renderer/features/signatures/index.ts`): `FillSignScreen` (Visual signature pad + typed signature + X.509 incremental save), `RequestSignaturesScreen`
+
+---
+
+## 7. Main Process Services & IPC Modules (`src/main/`)
+
+- `PdfFormService` (`src/main/services/pdfFormService.ts`) + `forms.ipc.ts`: AcroForm field discovery, filling, creation (`text`, `checkbox`, `radio`, `dropdown`, `date`, `signature`), and flattening via `pdf-lib`.
+- `PdfSignatureService` (`src/main/services/pdfSignatureService.ts`) + `security.ipc.ts`: Visual signature placement (`applyVisualSignature`), X.509 PKCS#7 detached certificate signing with true PDF incremental updates (`signDocument`), PFX/P12 loading via `node-forge`, and signature hash verification (`listSignatures`).
+- `PdfSecurityService` (`src/main/services/pdfSecurityService.ts`) + `security.ipc.ts`: AES-256 & 128-bit encryption/decryption (`@pdfsmaller/pdf-encrypt`, `@pdfsmaller/pdf-decrypt`), true content-stream & orphan-object redaction (`redactDocument`), metadata/JavaScript/embedded-file/OCG sanitization (`sanitizeDocument`), and Bates numbering (`applyBatesNumbering`).
+- `pdfFileHelpers.ts` (`src/main/utils/pdfFileHelpers.ts`): `toUint8Array`, `atomicWriteBytes`, `parsePageRange`, `decodePdfString`, `readNumberArray`.
 - `ocr` (`src/renderer/features/ocr/index.ts`): `OcrScreen`
 - `convert` (`src/renderer/features/convert/index.ts`): `ConvertToPdfScreen`, `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`, `renderTabPagesToPng`
 - `automation` (`src/renderer/features/automation/index.ts`): `ActionWizardScreen`

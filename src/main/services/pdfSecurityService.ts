@@ -191,6 +191,9 @@ export class PdfSecurityService {
    */
   public async encryptDocument(input: EncryptDocumentInput): Promise<Result<string, IAppError>> {
     try {
+      if (!input.filePath) {
+        return err({ code: 'MISSING_FILE_PATH', message: 'A source PDF file path is required.' });
+      }
       const sourcePath = resolve(input.filePath);
       const targetPath = resolve(input.outputPath);
       const rawBytes = toUint8Array(await readFile(sourcePath));
@@ -429,28 +432,29 @@ export class PdfSecurityService {
     terms: readonly string[],
     pageRegions: readonly IBoundingBox[],
   ): void {
+    const rawContentsRef = page.node.get(PDFName.of('Contents'));
     const contents = page.node.lookup(PDFName.of('Contents'));
     if (!contents) return;
 
-    const streamRefs: PDFRef[] = [];
     if (contents instanceof PDFArray) {
+      const nextRefs: PDFRef[] = [];
       for (let i = 0; i < contents.size(); i += 1) {
         const item = contents.get(i);
-        if (item instanceof PDFRef) streamRefs.push(item);
-      }
-      const nextRefs: PDFRef[] = [];
-      for (const ref of streamRefs) {
-        const stream = doc.context.lookup(ref);
+        if (!(item instanceof PDFRef)) continue;
+        const stream = doc.context.lookup(item);
         if (stream instanceof PDFStream) {
           const text = decodeContentStreamBytes(stream);
           const { updated, modified } = stripSensitiveOpsFromStream(text, terms, pageRegions);
           if (modified) {
-            const replacement = doc.context.flateStream(Buffer.from(updated, 'latin1'));
+            const replacement = doc.context.flateStream(
+              toUint8Array(Buffer.from(updated, 'latin1')),
+            );
             nextRefs.push(doc.context.register(replacement));
+            doc.context.delete(item);
             continue;
           }
         }
-        nextRefs.push(ref);
+        nextRefs.push(item);
       }
       const arr = PDFArray.withContext(doc.context);
       for (const r of nextRefs) arr.push(r);
@@ -462,8 +466,11 @@ export class PdfSecurityService {
       const text = decodeContentStreamBytes(contents);
       const { updated, modified } = stripSensitiveOpsFromStream(text, terms, pageRegions);
       if (modified) {
-        const replacement = doc.context.flateStream(Buffer.from(updated, 'latin1'));
+        const replacement = doc.context.flateStream(toUint8Array(Buffer.from(updated, 'latin1')));
         page.node.set(PDFName.of('Contents'), doc.context.register(replacement));
+        if (rawContentsRef instanceof PDFRef) {
+          doc.context.delete(rawContentsRef);
+        }
       }
     }
   }

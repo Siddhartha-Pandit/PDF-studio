@@ -71,7 +71,7 @@ export const SignDocumentInputSchema = z.object({
 
 export const EncryptDocumentInputSchema = z.object({
   documentId: z.string().min(1),
-  filePath: z.string().min(1),
+  filePath: z.string().min(1).optional(),
   userPassword: z.string().optional(),
   ownerPassword: z.string().min(1),
   algorithm: z.enum(['aes-128', 'aes-256']),

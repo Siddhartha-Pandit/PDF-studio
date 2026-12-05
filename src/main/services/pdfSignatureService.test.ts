@@ -37,9 +37,10 @@ describe('PdfSignatureService', () => {
     pfxPath = join(tempDir, 'signer.pfx');
 
     const doc = await PDFDocument.create();
+    doc.setTitle('TamperCheckAgreement');
     const page = doc.addPage([612, 792]);
     page.drawText('Contract Agreement Body', { x: 72, y: 720, size: 16 });
-    await writeFile(pdfPath, await doc.save());
+    await writeFile(pdfPath, await doc.save({ useObjectStreams: false }));
 
     await writeFile(pfxPath, createTestPfx('Elena Vance', 'secret-pass'));
     service = new PdfSignatureService();
@@ -111,9 +112,9 @@ describe('PdfSignatureService', () => {
 
     // Tamper with early PDF body bytes and confirm verification fails
     const tampered = Buffer.from(afterSecondBytes);
-    const bodyIdx = tampered.indexOf('Contract Agreement Body');
+    const bodyIdx = tampered.indexOf('/Helvetica');
     expect(bodyIdx).toBeGreaterThan(-1);
-    tampered[bodyIdx] = tampered[bodyIdx] === 67 ? 88 : 67;
+    tampered[bodyIdx + 2] = tampered[bodyIdx + 2] === 101 ? 88 : 101;
     const tamperedPath = join(tempDir, 'tampered.pdf');
     await writeFile(tamperedPath, tampered);
 
