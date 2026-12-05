@@ -1,0 +1,8 @@
+node_modules/
+out/
+dist/
+storybook-static/
+coverage/
+*.log
+.DS_Store
+Thumbs.db

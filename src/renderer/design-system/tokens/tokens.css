@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme="light"] {
+  --color-bg-app:        #FAFAFA;  /* window background behind everything */
+  --color-bg-panel:      #F0F0F0;  /* sidebars, toolbars, status bar */
+  --color-bg-surface:    #FFFFFF;  /* cards, dialogs, popovers, inputs, menus */
+  --color-bg-hover:      #E5E5E5;  /* hover / pressed rows and buttons */
+  --color-bg-canvas:     #E5E5E5;  /* area behind PDF pages (pages stay white) */
+  --color-border:        #E5E5E5;
+  --color-border-strong: #3B3B3B;  /* focus outlines on inputs, dividers that must stand out */
+  --color-text-primary:  #191919;
+  --color-text-secondary:#3B3B3B;
+  --color-text-muted:    color-mix(in srgb, #191919 55%, transparent);
+  --color-accent:        #DB5C03;  /* primary buttons, active tool, Edit-mode border, links, selection */
+  --color-accent-hover:  color-mix(in srgb, #DB5C03 88%, #191919);
+  --color-accent-subtle: color-mix(in srgb, #DB5C03 12%, transparent); /* selected list item bg */
+  --color-accent-fg:     #FFFFFF;  /* text/icon on accent fill */
+  --color-focus-ring:    #DB5C03;
+  --color-page:          #FFFFFF;
+  --shadow-elevated:     0 4px 16px rgb(25 25 25 / 0.08);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-bg-app:        #191919;
+  --color-bg-panel:      #1F1F1F;
+  --color-bg-surface:    #252525;
+  --color-bg-hover:      #3B3B3B;
+  --color-bg-canvas:     #191919;
+  --color-border:        #3B3B3B;
+  --color-border-strong: #E5E5E5;
+  --color-text-primary:  #FAFAFA;
+  --color-text-secondary:#E5E5E5;
+  --color-text-muted:    color-mix(in srgb, #FAFAFA 55%, transparent);
+  --color-accent:        #DB5C03;
+  --color-accent-hover:  color-mix(in srgb, #DB5C03 85%, #FFFFFF);
+  --color-accent-subtle: color-mix(in srgb, #DB5C03 18%, transparent);
+  --color-accent-fg:     #FFFFFF;
+  --color-focus-ring:    #DB5C03;
+  --color-page:          #FFFFFF;  /* PDF pages stay white; optional "invert pages" setting */
+  --shadow-elevated:     0 4px 16px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--color-border);
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--color-bg-app);
+    color: var(--color-text-primary);
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
