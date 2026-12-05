@@ -57,11 +57,10 @@ describe('Design system patterns', () => {
     expect(screen.getByText('Page 1')).toBeInTheDocument();
   });
 
-  it('renders SearchField, EmptyState, ErrorState, FileDropZone, ConfirmDialog, ProgressDialog', async () => {
+  it('renders SearchField, EmptyState, ErrorState, FileDropZone', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     const onRetry = vi.fn();
-    const onConfirm = vi.fn();
 
     render(
       <div>
@@ -69,6 +68,22 @@ describe('Design system patterns', () => {
         <EmptyState title="Empty" description="Nothing yet" />
         <ErrorState title="Failed" message="Corrupt file" onRetry={onRetry} />
         <FileDropZone onFilesSelected={() => undefined} />
+      </div>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(onChange).toHaveBeenCalledWith('');
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders ConfirmDialog and ProgressDialog', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+
+    render(
+      <div>
         <ConfirmDialog
           open
           onOpenChange={() => undefined}
@@ -79,12 +94,6 @@ describe('Design system patterns', () => {
         <ProgressDialog open={false} title="Working" progress={50} />
       </div>,
     );
-
-    await user.click(screen.getByRole('button', { name: 'Clear' }));
-    expect(onChange).toHaveBeenCalledWith('');
-
-    await user.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(onRetry).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Confirm' }));
     expect(onConfirm).toHaveBeenCalledTimes(1);
