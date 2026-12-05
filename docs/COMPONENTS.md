@@ -1,0 +1,93 @@
+# PDF Studio — Component, Hook & Service Registry
+
+> Search this registry and `src/` before creating any new component, hook, or service (see `CLAUDE.md` section 0).
+
+---
+
+## 1. Tokens & Utilities
+
+| Name | Path | Purpose | API / Props | Example |
+|---|---|---|---|---|
+| `tokens.css` | `src/renderer/design-system/tokens/tokens.css` | Light/Dark CSS custom properties (`[data-theme="light" \| "dark"]`) | `--color-bg-*`, `--color-text-*`, `--color-border*`, `--color-accent*`, `--color-focus-ring` | Imported in `main.tsx` and `.storybook/preview.tsx` |
+| `pdfStudioPreset` | `src/renderer/design-system/tokens/tailwind.preset.ts` | Tailwind semantic classes mapped to tokens | `bg-app`, `bg-panel`, `bg-surface`, `bg-hover`, `bg-canvas`, `bg-accent`, `text-primary`, `text-secondary`, `text-muted`, `border-default`, `border-strong`, `ring-focus` | `presets: [pdfStudioPreset]` in `tailwind.config.ts` |
+| `ANNOTATION_COLORS` | `src/renderer/design-system/tokens/annotationColors.ts` | Content-only 5 highlight colors (yellow, green, blue, pink, orange) | `ANNOTATION_COLORS`, `ANNOTATION_COLOR_MAP` | `<ColorSwatch color={c.hex} label={c.id} />` |
+| `cn` | `src/renderer/lib/cn.ts` | Merges conditional classes + resolves Tailwind conflicts | `(...inputs: ClassValue[]) => string` | `cn('px-2', isActive && 'bg-accent')` |
+| `t` | `src/renderer/lib/i18n.ts` | Translation lookup helper | `(key: string, params?: Record<string, string \| number>) => string` | `t('app.mode.read')` |
+| `useDisclosure` | `src/renderer/lib/useDisclosure.ts` | Open/close state for modals, popovers, panels | `(initialOpen?: boolean) => { isOpen, open, close, toggle, setOpen }` | `const dialog = useDisclosure()` |
+| `useHotkey` | `src/renderer/lib/useHotkey.ts` | Normalized keyboard shortcut listener | `(combo: string, handler: (e: KeyboardEvent) => void, options?) => void` | `useHotkey('Ctrl+E', toggleMode)` |
+| `useResizeObserver` | `src/renderer/lib/useResizeObserver.ts` | Tracks element width/height | `(ref: RefObject<T \| null>) => { width, height }` | `const size = useResizeObserver(containerRef)` |
+
+---
+
+## 2. Providers & Core Domain
+
+| Name | Path | Purpose | API / Props | Example |
+|---|---|---|---|---|
+| `ThemeProvider` / `useTheme` | `src/renderer/app/providers/ThemeProvider.tsx` | Light / Dark / System theme, sets `data-theme` on `<html>`, syncs Electron `nativeTheme` via IPC, persists choice | `{ preference, resolvedTheme, setTheme }` | `const { resolvedTheme, setTheme } = useTheme()` |
+| `AppProviders` / `useRendererServices` | `src/renderer/app/providers/AppProviders.tsx` | Renderer composition root (TanStack Query, ThemeProvider, TooltipProvider, core services) | `{ modeController, toolRegistry, shortcutRegistry }` | `<AppProviders><App /></AppProviders>` |
+| `ModeController` | `src/shared/domain/modeController.ts` | Enforces Read/Edit mode boundaries in core logic | `getMode()`, `canExecute(cmd)`, `executeCommand(cmd)`, `enterEditMode()`, `exitEditMode(opts)`, `subscribe(fn)` | `await modeController.executeCommand(cmd)` |
+| `ToolRegistry` / `toolRegistry` | `src/shared/domain/toolRegistry.ts` | Single data-driven registry for all tools (starts with empty categories) | `register(tool)`, `unregister(id)`, `getById(id)`, `getByCategory(cat)`, `getCategories()`, `getAll()` | `toolRegistry.register(myTool)` |
+| `ShortcutRegistry` / `shortcutRegistry` | `src/shared/domain/shortcuts.ts` | Centralized customizable keyboard shortcuts map | `get(id)`, `getAll()`, `setBinding(id, combo)`, `reset(id?)` | `shortcutRegistry.get('mode.toggleEdit')` |
+| `ICommand` | `src/shared/domain/command.ts` | Undoable command contract tagged with `'annotate' \| 'edit'` mode | `execute()`, `undo()`, `serialize()`, `mode` | `implements ICommand` |
+| `Result` / `ok` / `err` | `src/shared/domain/result.ts` | Typed success/error wrapper across IPC and services | `{ ok: true, value } \| { ok: false, error }` | `return ok(state)` |
+
+---
+
+## 3. Main Process Services & IPC
+
+| Name | Path | Purpose | API / Props | Example |
+|---|---|---|---|---|
+| `JsonSettingsStore` | `src/main/services/settingsStore.ts` | Atomic temp-file + rename JSON persistence in `userData` | `getSettings()`, `updateSettings(patch)` | `new JsonSettingsStore(app.getPath('userData'))` |
+| `ThemeService` | `src/main/services/themeService.ts` | Syncs Electron `nativeTheme` and resolves system theme | `initialize()`, `getState()`, `setPreference(pref)`, `onNativeThemeUpdated(cb)` | `await themeService.setPreference('dark')` |
+| `createMainContainer` | `src/main/services/container.ts` | Main-process dependency injection composition root | `() => { settingsStore, themeService }` | `const container = createMainContainer()` |
+| `registerThemeIpc` | `src/main/ipc/theme.ipc.ts` | Zod-validated `theme:get` / `theme:set` + `theme:changed` push | `(themeService) => cleanupFn` | `registerThemeIpc(container.themeService)` |
+
+---
+
+## 4. Primitives (`src/renderer/design-system/primitives`)
+
+| Name | Path | Purpose | Key Props / Slots | Example |
+|---|---|---|---|---|
+| `Badge` | `primitives/Badge.tsx` | Status and mode pills | `variant: 'neutral' \| 'accent' \| 'subtle' \| 'outline'`, `size: 'sm' \| 'md'` | `<Badge variant="accent">Editing</Badge>` |
+| `Button` | `primitives/Button.tsx` | Primary interactive button | `variant: 'primary' \| 'secondary' \| 'outline' \| 'ghost' \| 'subtle'`, `size: 'sm' \| 'md' \| 'lg'`, `leadingIcon`, `trailingIcon` | `<Button variant="primary">Save</Button>` |
+| `Checkbox` | `primitives/Checkbox.tsx` | Radix accessible checkbox | `checked: boolean \| 'indeterminate'`, `onCheckedChange`, `size: 'sm' \| 'md'` | `<Checkbox checked={val} onCheckedChange={setVal} />` |
+| `ColorSwatch` | `primitives/ColorSwatch.tsx` | Selectable annotation color button | `color: string`, `label: string`, `selected?: boolean`, `variant: 'circle' \| 'square'` | `<ColorSwatch color="#FDE047" label="Yellow" selected />` |
+| `Dialog` | `primitives/Dialog.tsx` | Accessible Radix modal dialog | `.Trigger`, `.Content`, `.Header`, `.Title`, `.Description`, `.Footer`, `.Close` | `<Dialog><Dialog.Content>...</Dialog.Content></Dialog>` |
+| `Divider` | `primitives/Divider.tsx` | Horizontal/vertical separator | `orientation: 'horizontal' \| 'vertical'`, `tone: 'default' \| 'strong'` | `<Divider orientation="vertical" />` |
+| `IconButton` | `primitives/IconButton.tsx` | Square icon-only button | `aria-label` (required), `variant`, `size`, `active?: boolean` | `<IconButton aria-label="Search"><Search size={16} /></IconButton>` |
+| `Input` | `primitives/Input.tsx` | Text input field | `variant: 'default' \| 'panel'`, `size: 'sm' \| 'md' \| 'lg'`, `tone` | `<Input placeholder="Page..." />` |
+| `Kbd` | `primitives/Kbd.tsx` | Keyboard shortcut chip | `variant: 'default' \| 'panel'`, `size: 'sm' \| 'md'` | `<Kbd>Ctrl+K</Kbd>` |
+| `Menu` | `primitives/Menu.tsx` | Radix dropdown menu | `.Trigger`, `.Content`, `.Item`, `.Label`, `.Separator`, `.Shortcut`, `.Group` | `<Menu><Menu.Trigger>...</Menu.Trigger><Menu.Content>...</Menu.Content></Menu>` |
+| `Popover` | `primitives/Popover.tsx` | Radix floating popover | `.Trigger`, `.Anchor`, `.Content`, `.Close` | `<Popover><Popover.Content>...</Popover.Content></Popover>` |
+| `ScrollArea` | `primitives/ScrollArea.tsx` | Styled custom scrollbar viewport | `orientation: 'vertical' \| 'horizontal' \| 'both'`, `variant` | `<ScrollArea className="h-64">...</ScrollArea>` |
+| `Select` | `primitives/Select.tsx` | Accessible Radix dropdown select | `.Trigger`, `.Value`, `.Content`, `.Item`, `.Group`, `.Label` | `<Select value={v} onValueChange={setV}>...</Select>` |
+| `Skeleton` | `primitives/Skeleton.tsx` | Loading placeholder block | `variant: 'rect' \| 'panel' \| 'circle' \| 'text'`, `size`, `tone` | `<Skeleton variant="panel" size="lg" />` |
+| `Slider` | `primitives/Slider.tsx` | Radix range slider | `value`, `defaultValue`, `min`, `max`, `step`, `thumbLabel` | `<Slider defaultValue={[100]} thumbLabel="Zoom" />` |
+| `Spinner` | `primitives/Spinner.tsx` | Animated loading indicator | `size: 'sm' \| 'md' \| 'lg'`, `tone: 'default' \| 'accent' \| 'onAccent'`, `label` | `<Spinner size="sm" tone="accent" />` |
+| `Switch` | `primitives/Switch.tsx` | Radix toggle switch | `checked`, `onCheckedChange`, `size: 'sm' \| 'md'` | `<Switch aria-label="Invert pages" />` |
+| `Tabs` | `primitives/Tabs.tsx` | Radix tabbed navigation | `.List`, `.Trigger`, `.Content` | `<Tabs defaultValue="a"><Tabs.List>...</Tabs.List></Tabs>` |
+| `Toast` | `primitives/Toast.tsx` | Radix toast notification | `.Provider`, `.Viewport`, `.Title`, `.Description`, `.Action`, `.Close` | `<Toast open><Toast.Title>Saved</Toast.Title></Toast>` |
+| `Tooltip` | `primitives/Tooltip.tsx` | Radix tooltip (shorthand or compound) | `content`, `side`, `.Provider`, `.Root`, `.Trigger`, `.Content` | `<Tooltip content="Edit"><Button>Edit</Button></Tooltip>` |
+
+---
+
+## 5. Patterns (`src/renderer/design-system/patterns`)
+
+| Name | Path | Purpose | Key Props / Slots | Example |
+|---|---|---|---|---|
+| `ConfirmDialog` | `patterns/ConfirmDialog.tsx` | Standardized confirmation modal | `open`, `onOpenChange`, `title`, `description`, `onConfirm`, `extraActions` | `<ConfirmDialog open={...} title="Discard?" onConfirm={...} />` |
+| `EmptyState` | `patterns/EmptyState.tsx` | Empty view placeholder with CTA | `icon`, `title`, `description`, `action` | `<EmptyState title="No document open" />` |
+| `ErrorState` | `patterns/ErrorState.tsx` | Accessible error card with retry | `title`, `message`, `code`, `onRetry`, `actions` | `<ErrorState title="Error" message="Corrupt PDF" onRetry={retry} />` |
+| `FileDropZone` | `patterns/FileDropZone.tsx` | Drag-and-drop + file browse target | `accept`, `multiple`, `title`, `hint`, `onFilesSelected` | `<FileDropZone onFilesSelected={openFiles} />` |
+| `ListItem` | `patterns/ListItem.tsx` | Selectable list row with icon/trailing | `title`, `subtitle`, `leading`, `trailing`, `selected` | `<ListItem title="Page 1" selected />` |
+| `Panel` | `patterns/Panel.tsx` | Docked or standalone panel container | `position: 'left' \| 'right' \| 'standalone'`, `scrollable`, `.Header` | `<Panel position="right"><Panel.Header title="Properties" /></Panel>` |
+| `PanelHeader` | `patterns/PanelHeader.tsx` | Panel header with title/subtitle/actions | `title`, `subtitle`, `actions` | `<PanelHeader title="Annotations" />` |
+| `ProgressDialog` | `patterns/ProgressDialog.tsx` | Modal progress bar with cancel | `open`, `title`, `message`, `progress`, `onCancel` | `<ProgressDialog open title="OCR" progress={40} />` |
+| `PropertyRow` | `patterns/PropertyRow.tsx` | Label + control inspector row | `label`, `description`, `htmlFor`, `control` | `<PropertyRow label="Invert" control={<Switch />} />` |
+| `SearchField` | `patterns/SearchField.tsx` | Search input with clear action | `value`, `onValueChange`, `onClear`, `placeholder` | `<SearchField value={q} onValueChange={setQ} />` |
+| `Sidebar` | `patterns/Sidebar.tsx` | Left sidebar + optional icon rail | `rail`, `collapsed`, `.Rail` | `<Sidebar rail={<Sidebar.Rail items={...} />}>...</Sidebar>` |
+| `SidebarRail` | `patterns/SidebarRail.tsx` | Vertical icon rail with tooltips | `items`, `activeId`, `onSelectItem`, `footer` | `<SidebarRail items={items} activeId={active} />` |
+| `StepList` | `patterns/StepList.tsx` | Multi-step workflow progress list | `steps: Array<{ id, label, description?, status }>` | `<StepList steps={steps} />` |
+| `Toolbar` | `patterns/Toolbar.tsx` | Horizontal/vertical action bar | `orientation`, `label`, `.Group` | `<Toolbar><Toolbar.Group>...</Toolbar.Group></Toolbar>` |
+| `ToolbarGroup` | `patterns/ToolbarGroup.tsx` | Accessible group inside Toolbar | `label`, `children` | `<ToolbarGroup label="Zoom">...</ToolbarGroup>` |
+| `ToolCard` | `patterns/ToolCard.tsx` | Interactive tool card for grids | `title`, `description`, `icon`, `badge`, `shortcut` | `<ToolCard title="OCR" icon={<Search />} />` |
