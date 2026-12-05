@@ -1,8 +1,13 @@
 import { z } from 'zod';
 
+const Uint8ArraySchema = z.custom<Uint8Array>(
+  (val) => val instanceof Uint8Array,
+  'Expected Uint8Array',
+);
+
 export const OcrPageImageSchema = z.object({
   pageNumber: z.number().int().positive(),
-  pngBytes: z.instanceof(Uint8Array),
+  pngBytes: Uint8ArraySchema,
   widthPt: z.number().positive(),
   heightPt: z.number().positive(),
 });
@@ -28,7 +33,7 @@ export const ConvertToPdfInputSchema = z.object({
 export const ExportPageTextSchema = z.object({
   pageNumber: z.number().int().positive(),
   text: z.string(),
-  pngBytes: z.instanceof(Uint8Array).optional(),
+  pngBytes: Uint8ArraySchema.optional(),
 });
 
 export const ExportPdfInputSchema = z.object({
