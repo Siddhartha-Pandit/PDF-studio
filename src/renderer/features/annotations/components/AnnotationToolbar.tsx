@@ -9,6 +9,7 @@ import {
   Tooltip,
 } from '@renderer/design-system';
 import { renderToolIcon } from '@renderer/lib';
+import { STAMP_PRESETS } from '../dynamicStamps';
 
 export interface IAnnotationToolbarProps {
   readonly tools: readonly IToolDefinition[];
@@ -72,14 +73,15 @@ export function AnnotationToolbar({
         <>
           <Divider orientation="vertical" className="h-5" />
           <Select value={activeStampLabel} onValueChange={onSelectStampLabel}>
-            <Select.Trigger aria-label="Stamp preset" size="sm" className="w-36">
+            <Select.Trigger aria-label="Stamp preset" size="sm" className="w-56">
               <Select.Value />
             </Select.Trigger>
             <Select.Content>
-              <Select.Item value="APPROVED">APPROVED</Select.Item>
-              <Select.Item value="CONFIDENTIAL">CONFIDENTIAL</Select.Item>
-              <Select.Item value="DRAFT">DRAFT</Select.Item>
-              <Select.Item value="REVIEWED">REVIEWED</Select.Item>
+              {STAMP_PRESETS.map((preset) => (
+                <Select.Item key={preset.value} value={preset.value}>
+                  {preset.label}
+                </Select.Item>
+              ))}
             </Select.Content>
           </Select>
         </>

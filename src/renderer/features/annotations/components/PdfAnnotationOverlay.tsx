@@ -15,6 +15,7 @@ import {
   pdfRectToScreenRect,
   type IScreenPoint,
 } from '../coordinateMapping';
+import { formatDynamicStampLabel, isDynamicStampPreset } from '../dynamicStamps';
 
 export interface IPdfAnnotationOverlayProps {
   readonly documentId: string;
@@ -83,8 +84,9 @@ export function PdfAnnotationOverlay({
       return;
     }
 
-    const defaultWidth = activeTool === 'callout' ? 160 : activeTool === 'stamp' ? 120 : 26;
-    const defaultHeight = activeTool === 'callout' ? 48 : activeTool === 'stamp' ? 32 : 26;
+    const isDynStamp = activeTool === 'stamp' && isDynamicStampPreset(activeStampLabel);
+    const defaultWidth = activeTool === 'callout' ? 160 : isDynStamp ? 190 : activeTool === 'stamp' ? 120 : 26;
+    const defaultHeight = activeTool === 'callout' ? 48 : isDynStamp ? 44 : activeTool === 'stamp' ? 32 : 26;
     const pdfRect = screenRectToPdfRect(
       { x: pt.x, y: pt.y, width: defaultWidth, height: defaultHeight },
       pageMetrics,
@@ -93,7 +95,7 @@ export function PdfAnnotationOverlay({
 
     const quote =
       activeTool === 'stamp'
-        ? activeStampLabel
+        ? formatDynamicStampLabel(activeStampLabel, 'You')
         : activeTool === 'callout'
           ? 'Callout annotation'
           : activeTool === 'voice'
@@ -343,7 +345,7 @@ export function PdfAnnotationOverlay({
                   border: `2px solid ${colorDef.strokeHex}`,
                   color: colorDef.strokeHex,
                 }}
-                className="pointer-events-auto absolute flex items-center justify-center rounded-control px-2 text-xs font-bold uppercase tracking-wider"
+                className="pointer-events-auto absolute flex items-center justify-center whitespace-pre-line rounded-control px-2 py-1 text-center text-xs font-bold uppercase leading-tight tracking-wider"
               >
                 {ann.quote}
               </div>

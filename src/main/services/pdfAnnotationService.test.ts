@@ -44,6 +44,15 @@ describe('PdfAnnotationService (real pdf-lib read/write)', () => {
         author: 'Alex',
         createdAt: 'Now',
         tag: 'Legal',
+        status: 'resolved',
+        replies: [
+          {
+            id: 'rep-1',
+            author: 'Counsel',
+            text: 'Approved wording',
+            createdAt: '10:15',
+          },
+        ],
         rects: [{ x: 72, y: 700, width: 180, height: 16 }],
       },
       {
@@ -101,6 +110,9 @@ describe('PdfAnnotationService (real pdf-lib read/write)', () => {
       const hl = loaded.value.find((a) => a.id === 'ann-hl');
       expect(hl?.type).toBe('highlight');
       expect(hl?.tag).toBe('Legal');
+      expect(hl?.status).toBe('resolved');
+      expect(hl?.replies).toHaveLength(1);
+      expect(hl?.replies?.[0]?.text).toBe('Approved wording');
       expect(hl?.quote).toBe('Important clause');
       expect(hl?.rects[0]?.x).toBeCloseTo(72, 1);
 

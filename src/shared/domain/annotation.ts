@@ -14,6 +14,15 @@ export type AnnotationType =
 
 export type AnnotationColorKey = 'yellow' | 'green' | 'blue' | 'pink' | 'orange';
 
+export type AnnotationReviewStatus = 'open' | 'resolved';
+
+export interface ICommentReply {
+  readonly id: string;
+  readonly author: string;
+  readonly text: string;
+  readonly createdAt: string;
+}
+
 export interface IAnnotationItem {
   readonly id: string;
   readonly documentId: string;
@@ -25,6 +34,8 @@ export interface IAnnotationItem {
   readonly author: string;
   readonly createdAt: string;
   readonly tag?: string;
+  readonly status?: AnnotationReviewStatus;
+  readonly replies?: readonly ICommentReply[];
 }
 
 export interface ISignatureRecord {

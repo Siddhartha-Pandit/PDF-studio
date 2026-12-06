@@ -13,12 +13,14 @@ import {
   err,
   ok,
   type AnnotationColorKey,
+  type AnnotationReviewStatus,
   type AnnotationType,
   type IAnnotationGeometry,
   type IAnnotationReader,
   type IAnnotationWriter,
   type IAppError,
   type IBoundingBox,
+  type ICommentReply,
   type Result,
 } from '@shared/domain';
 
@@ -153,6 +155,29 @@ export class PdfAnnotationService implements IAnnotationReader, IAnnotationWrite
           const quote =
             decodePdfString(dict.lookup(PDFName.of('PDFStudioQuote'))) || contents || subtypeName;
           const tag = decodePdfString(dict.lookup(PDFName.of('PDFStudioTag'))) || undefined;
+          const rawStatus = decodePdfString(dict.lookup(PDFName.of('PDFStudioStatus')));
+          const status: AnnotationReviewStatus | undefined =
+            rawStatus === 'open' || rawStatus === 'resolved' ? rawStatus : undefined;
+          const rawReplies = decodePdfString(dict.lookup(PDFName.of('PDFStudioReplies')));
+          let replies: readonly ICommentReply[] | undefined;
+          if (rawReplies) {
+            try {
+              const parsed: unknown = JSON.parse(rawReplies);
+              if (Array.isArray(parsed)) {
+                replies = parsed.filter(
+                  (r): r is ICommentReply =>
+                    typeof r === 'object' &&
+                    r !== null &&
+                    typeof (r as { id?: unknown }).id === 'string' &&
+                    typeof (r as { author?: unknown }).author === 'string' &&
+                    typeof (r as { text?: unknown }).text === 'string' &&
+                    typeof (r as { createdAt?: unknown }).createdAt === 'string',
+                );
+              }
+            } catch {
+              // Ignore malformed custom reply JSON
+            }
+          }
           const id =
             decodePdfString(dict.lookup(PDFName.of('NM'))) ||
             `pdf-ann-${pageIndex + 1}-${i}`;
@@ -184,6 +209,8 @@ export class PdfAnnotationService implements IAnnotationReader, IAnnotationWrite
             author,
             createdAt: 'Saved in PDF',
             tag,
+            ...(status ? { status } : {}),
+            ...(replies && replies.length > 0 ? { replies } : {}),
             rects: [rect],
             inkPaths,
           });
@@ -230,7 +257,7 @@ export class PdfAnnotationService implements IAnnotationReader, IAnnotationWrite
   public async updateAnnotation(
     documentId: string,
     annotationId: string,
-    patch: Partial<Pick<IAnnotationGeometry, 'comment' | 'color' | 'tag' | 'rects'>>,
+    patch: Partial<Pick<IAnnotationGeometry, 'comment' | 'color' | 'tag' | 'rects' | 'status' | 'replies'>>,
   ): Promise<Result<IAnnotationGeometry, IAppError>> {
     const existing = this.store.get(documentId) ?? [];
     const idx = existing.findIndex((item) => item.id === annotationId);
@@ -368,6 +395,14 @@ export class PdfAnnotationService implements IAnnotationReader, IAnnotationWrite
 
     if (ann.tag) {
       dict.set(PDFName.of('PDFStudioTag'), PDFString.of(ann.tag));
+    }
+    if (ann.status) {
+      dict.set(PDFName.of('PDFStudioStatus'), PDFString.of(ann.status));
+      dict.set(PDFName.of('StateModel'), PDFString.of('Review'));
+      dict.set(PDFName.of('State'), PDFString.of(ann.status === 'resolved' ? 'Accepted' : 'None'));
+    }
+    if (ann.replies && ann.replies.length > 0) {
+      dict.set(PDFName.of('PDFStudioReplies'), PDFString.of(JSON.stringify(ann.replies)));
     }
 
     if (ann.type === 'highlight' || ann.type === 'underline' || ann.type === 'strikethrough') {

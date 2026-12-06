@@ -149,7 +149,13 @@ export function ScreenRouter({
         />
       );
     case 'compare':
-      return <CompareScreen onBack={backToViewer} />;
+      return (
+        <CompareScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onBack={backToViewer}
+        />
+      );
     case 'redact':
       return (
         <RedactScreen

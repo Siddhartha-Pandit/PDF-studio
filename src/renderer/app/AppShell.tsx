@@ -1000,6 +1000,12 @@ export function AppShell(): JSX.Element {
                   <CommentsPanel
                     documentId={activeTab?.id ?? null}
                     currentPage={activeTab?.currentPage ?? 1}
+                    onJumpToPage={viewer.setCurrentPage}
+                    onMarkDirty={() => {
+                      if (activeTab && viewer.pdfjsSessionIds[activeTab.id]) {
+                        viewer.setDirty(true);
+                      }
+                    }}
                   />
                 </Tabs.Content>
                 <Tabs.Content value="ai" className="mt-0 flex-1 overflow-y-auto">

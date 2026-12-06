@@ -112,6 +112,8 @@ export function registerAnnotationIpc(annotationService: PdfAnnotationService): 
           comment: parsed.data.comment,
           color: parsed.data.color,
           tag: parsed.data.tag,
+          status: parsed.data.status,
+          replies: parsed.data.replies,
         },
       );
     },

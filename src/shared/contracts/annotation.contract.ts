@@ -16,6 +16,15 @@ export const AnnotationTypeSchema = z.enum([
 
 export const AnnotationColorSchema = z.enum(['yellow', 'green', 'blue', 'pink', 'orange']);
 
+export const AnnotationReviewStatusSchema = z.enum(['open', 'resolved']);
+
+export const CommentReplySchema = z.object({
+  id: z.string(),
+  author: z.string(),
+  text: z.string(),
+  createdAt: z.string(),
+});
+
 export const InkPointSchema = z.object({
   x: z.number(),
   y: z.number(),
@@ -32,6 +41,8 @@ export const AnnotationGeometrySchema = z.object({
   author: z.string(),
   createdAt: z.string(),
   tag: z.string().optional(),
+  status: AnnotationReviewStatusSchema.optional(),
+  replies: z.array(CommentReplySchema).optional(),
   rects: z.array(BoundingBoxSchema),
   inkPaths: z.array(z.array(InkPointSchema)).optional(),
 });
@@ -52,6 +63,8 @@ export const CreateAnnotationInputSchema = z.object({
   comment: z.string().default(''),
   author: z.string(),
   tag: z.string().optional(),
+  status: AnnotationReviewStatusSchema.optional(),
+  replies: z.array(CommentReplySchema).optional(),
   rects: z.array(BoundingBoxSchema),
   inkPaths: z.array(z.array(InkPointSchema)).optional(),
 });
@@ -62,6 +75,8 @@ export const UpdateAnnotationInputSchema = z.object({
   comment: z.string().optional(),
   color: AnnotationColorSchema.optional(),
   tag: z.string().optional(),
+  status: AnnotationReviewStatusSchema.optional(),
+  replies: z.array(CommentReplySchema).optional(),
 });
 
 export const DeleteAnnotationInputSchema = z.object({

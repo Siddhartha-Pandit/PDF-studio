@@ -3,6 +3,7 @@ import type {
   IAcroFormField,
   IAnnotationGeometry,
   IAppError,
+  ICompareReport,
   IDocumentRecord,
   ISignatureRecord,
   Result,
@@ -49,6 +50,7 @@ import type {
   SetFormFieldInput,
   SignDocumentInput,
 } from './securityForms.contract';
+import type { CompareDocumentsInput } from './proAi.contract';
 import type { ThemeStatePayload } from './theme.contract';
 
 export interface IPdfStudioApi {
@@ -101,7 +103,7 @@ export interface IPdfStudioApi {
     update(
       documentId: string,
       annotationId: string,
-      patch: Partial<Pick<IAnnotationGeometry, 'comment' | 'color' | 'tag'>>,
+      patch: Partial<Pick<IAnnotationGeometry, 'comment' | 'color' | 'tag' | 'status' | 'replies'>>,
     ): Promise<Result<IAnnotationGeometry, IAppError>>;
     delete(documentId: string, annotationId: string): Promise<Result<void, IAppError>>;
     exportText(
@@ -161,5 +163,9 @@ export interface IPdfStudioApi {
     redactDocument(input: RedactDocumentInput): Promise<Result<string, IAppError>>;
     sanitizeDocument(input: SanitizeDocumentInput): Promise<Result<string, IAppError>>;
     applyBatesNumbering(input: BatesNumberingInput): Promise<Result<string, IAppError>>;
+  };
+  readonly compare: {
+    run(input: CompareDocumentsInput): Promise<Result<ICompareReport, IAppError>>;
+    pickPdf(): Promise<Result<string | null, IAppError>>;
   };
 }

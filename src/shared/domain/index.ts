@@ -83,9 +83,11 @@ export {
 export {
   type AnnotationColorKey,
   type AnnotationExportFormat,
+  type AnnotationReviewStatus,
   type AnnotationType,
   type IAnnotationItem,
   type IAnnotationService,
+  type ICommentReply,
   type ISignatureRecord,
 } from './annotation';
 export {
@@ -128,6 +130,7 @@ export {
   type ISigningCertificate,
 } from './security';
 export {
+  type IComparePageText,
   type ICompareReport,
   type IComparer,
   type IDiffRegion,

@@ -75,6 +75,7 @@ export const IPC_CHANNELS = {
 
   // Pro, AI, Versions, Plugins, Settings
   COMPARE_RUN: 'compare:run',
+  COMPARE_PICK_PDF: 'compare:pickPdf',
   PREFLIGHT_VALIDATE: 'preflight:validate',
   PREFLIGHT_AUTOFIX: 'preflight:autoFix',
   AUTOMATION_RUN: 'automation:runAction',

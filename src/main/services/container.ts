@@ -4,6 +4,7 @@ import { FileDocumentRepository } from '@main/db/documentRepository';
 import { WorkerManager } from '@main/workers/workerManager';
 import { DocumentFileService } from './documentFileService';
 import { PdfAnnotationService } from './pdfAnnotationService';
+import { PdfCompareService } from './pdfCompareService';
 import { PdfEditingService } from './pdfEditingService';
 import { PdfFormService } from './pdfFormService';
 import { PdfSecurityService } from './pdfSecurityService';
@@ -18,6 +19,7 @@ export interface IMainContainer {
   readonly documentRepository: IDocumentRepository;
   readonly documentFileService: DocumentFileService;
   readonly pdfAnnotationService: PdfAnnotationService;
+  readonly pdfCompareService: PdfCompareService;
   readonly pdfEditingService: PdfEditingService;
   readonly pdfFormService: PdfFormService;
   readonly pdfSignatureService: PdfSignatureService;
@@ -36,6 +38,7 @@ export function createMainContainer(): IMainContainer {
   const documentRepository = new FileDocumentRepository(userDataDir);
   const documentFileService = new DocumentFileService();
   const pdfAnnotationService = new PdfAnnotationService();
+  const pdfCompareService = new PdfCompareService();
   const pdfEditingService = new PdfEditingService();
   const pdfFormService = new PdfFormService();
   const pdfSignatureService = new PdfSignatureService();
@@ -49,6 +52,7 @@ export function createMainContainer(): IMainContainer {
     documentRepository,
     documentFileService,
     pdfAnnotationService,
+    pdfCompareService,
     pdfEditingService,
     pdfFormService,
     pdfSignatureService,

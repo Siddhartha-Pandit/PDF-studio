@@ -162,6 +162,10 @@ const pdfStudioApi: IPdfStudioApi = {
     sanitizeDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_SANITIZE, input),
     applyBatesNumbering: (input) => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_BATES, input),
   },
+  compare: {
+    run: (input) => ipcRenderer.invoke(IPC_CHANNELS.COMPARE_RUN, input),
+    pickPdf: () => ipcRenderer.invoke(IPC_CHANNELS.COMPARE_PICK_PDF),
+  },
 };
 
 contextBridge.exposeInMainWorld('pdfStudio', pdfStudioApi);
