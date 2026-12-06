@@ -14,6 +14,8 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "node e2e/playwright.electron.mjs",
+    "qa": "playwright test --config qa/playwright.config.ts",
+    "qa:fixtures": "node qa/make-fixtures.mjs",
     "test:watch": "vitest",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build"
@@ -55,7 +57,9 @@
     "zustand": "^5.0.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^9.17.0",
+    "@playwright/test": "^1.65.2",
     "@storybook/react-vite": "^11.0.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
@@ -74,6 +78,7 @@
     "eslint-plugin-react-refresh": "^0.4.16",
     "globals": "^17.15.0",
     "jsdom": "^26.0.0",
+    "playwright": "^1.65.2",
     "postcss": "^8.5.0",
     "storybook": "^11.0.2",
     "tailwindcss": "^3.4.17",

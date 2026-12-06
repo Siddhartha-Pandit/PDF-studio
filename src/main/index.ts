@@ -3,6 +3,9 @@ import { app, BrowserWindow, session } from 'electron';
 import { IPC_CHANNELS } from '@shared/contracts';
 import { registerAllIpc } from './ipc';
 import { createMainContainer } from './services/container';
+import { configureQaDialogStub, configureQaEnvironmentBeforeReady } from './utils/qaDialogStub';
+
+configureQaEnvironmentBeforeReady();
 
 let cleanupIpc: (() => void) | null = null;
 let shutdownWorkers: (() => void) | null = null;
@@ -27,10 +30,11 @@ for (const initialPdf of extractPdfArgs(process.argv.slice(1))) {
   pendingOpenPaths.push(initialPdf);
 }
 
-const gotSingleInstanceLock = app.requestSingleInstanceLock();
+const allowMultiInstance = process.env['PDF_STUDIO_QA_MULTI_INSTANCE'] === '1';
+const gotSingleInstanceLock = allowMultiInstance ? true : app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
-} else {
+} else if (!allowMultiInstance) {
   app.on('second-instance', (_event, commandLine) => {
     for (const pdfPath of extractPdfArgs(commandLine.slice(1))) {
       enqueueOrDispatchOpenPath(pdfPath);
@@ -113,6 +117,7 @@ function configureContentSecurityPolicy(): void {
 
 void app.whenReady().then(async () => {
   configureContentSecurityPolicy();
+  configureQaDialogStub();
 
   const container = createMainContainer();
   container.shippingService.initializeCrashReporting();

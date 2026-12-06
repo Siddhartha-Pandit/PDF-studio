@@ -5,7 +5,7 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['out', 'dist', 'node_modules', 'storybook-static'] },
+  { ignores: ['out', 'dist', 'node_modules', 'storybook-static', 'qa/evidence', 'qa/reports/playwright-html', 'qa/fixtures'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
