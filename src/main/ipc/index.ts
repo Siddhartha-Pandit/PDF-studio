@@ -5,6 +5,7 @@ import { registerAppIpc } from './app.ipc';
 import { registerCompareIpc } from './compare.ipc';
 import { registerDocumentIpc } from './document.ipc';
 import { registerEditingIpc } from './editing.ipc';
+import { registerExtrasIpc } from './extras.ipc';
 import { registerFormsIpc } from './forms.ipc';
 import { registerProIpc } from './pro.ipc';
 import { registerSecurityIpc } from './security.ipc';
@@ -27,6 +28,11 @@ export function registerAllIpc(
     registerAiIpc(container.aiPipelineService),
     registerCompareIpc(container.pdfCompareService),
     registerEditingIpc(container.pdfEditingService),
+    registerExtrasIpc({
+      extrasService: container.extrasService,
+      pluginHostService: container.pluginHostService,
+      shippingService: container.shippingService,
+    }),
     registerFormsIpc(container.pdfFormService),
     registerProIpc({
       pdfPreflightService: container.pdfPreflightService,

@@ -1,6 +1,6 @@
 import { app } from 'electron';
 import type { AiProviderRegistry, IDocumentRepository, ISettingsStore } from '@shared/domain';
-import { FileDocumentRepository } from '@main/db/documentRepository';
+import { SqliteDocumentRepository } from '@main/db';
 import { WorkerManager } from '@main/workers/workerManager';
 import { ActionWizardService } from './actionWizardService';
 import { AiPipelineService } from './aiPipelineService';
@@ -12,12 +12,15 @@ import { OcrJobService } from './ocrService';
 import { PdfAnnotationService } from './pdfAnnotationService';
 import { PdfCompareService } from './pdfCompareService';
 import { PdfEditingService } from './pdfEditingService';
+import { PdfExtrasService } from './pdfExtrasService';
 import { PdfFormService } from './pdfFormService';
 import { PdfPreflightService } from './pdfPreflightService';
 import { PdfProToolsService } from './pdfProToolsService';
 import { PdfSecurityService } from './pdfSecurityService';
 import { PdfSignatureService } from './pdfSignatureService';
+import { PluginHostService } from './pluginHostService';
 import { JsonSettingsStore } from './settingsStore';
+import { ShippingService } from './shippingService';
 import { ThemeService } from './themeService';
 import { WebCaptureService } from './webCaptureService';
 
@@ -40,6 +43,9 @@ export interface IMainContainer {
   readonly pdfPreflightService: PdfPreflightService;
   readonly pdfProToolsService: PdfProToolsService;
   readonly actionWizardService: ActionWizardService;
+  readonly extrasService: PdfExtrasService;
+  readonly pluginHostService: PluginHostService;
+  readonly shippingService: ShippingService;
 }
 
 /**
@@ -49,7 +55,7 @@ export function createMainContainer(): IMainContainer {
   const userDataDir = app.getPath('userData');
   const settingsStore = new JsonSettingsStore(userDataDir);
   const themeService = new ThemeService(settingsStore);
-  const documentRepository = new FileDocumentRepository(userDataDir);
+  const documentRepository = new SqliteDocumentRepository(userDataDir);
   const documentFileService = new DocumentFileService();
   const pdfAnnotationService = new PdfAnnotationService();
   const pdfCompareService = new PdfCompareService();
@@ -75,6 +81,9 @@ export function createMainContainer(): IMainContainer {
     pdfPreflightService,
     pdfProToolsService,
   });
+  const extrasService = new PdfExtrasService(userDataDir, documentRepository);
+  const pluginHostService = new PluginHostService(userDataDir, documentRepository);
+  const shippingService = new ShippingService(userDataDir);
 
   return {
     settingsStore,
@@ -95,5 +104,8 @@ export function createMainContainer(): IMainContainer {
     pdfPreflightService,
     pdfProToolsService,
     actionWizardService,
+    extrasService,
+    pluginHostService,
+    shippingService,
   };
 }

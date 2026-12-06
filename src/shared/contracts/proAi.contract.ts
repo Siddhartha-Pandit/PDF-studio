@@ -107,6 +107,66 @@ export const TogglePluginInputSchema = z.object({
   enabled: z.boolean(),
 });
 
+export const LookupTermInputSchema = z.object({
+  term: z.string().min(1),
+});
+
+export const ExportCitationInputSchema = z.object({
+  filePath: z.string().min(1),
+  format: z.enum(['bibtex', 'apa', 'mla']).default('bibtex'),
+});
+
+export const TableToCsvInputSchema = z.object({
+  filePath: z.string().min(1),
+  pageNumber: z.number().int().positive().default(1),
+});
+
+export const MathOcrInputSchema = z.object({
+  filePath: z.string().min(1).optional(),
+  pageNumber: z.number().int().positive().optional(),
+  rawExpression: z.string().optional(),
+});
+
+export const FlashcardItemSchema = z.object({
+  id: z.string().min(1),
+  front: z.string(),
+  back: z.string(),
+  pageNumber: z.number().int().positive(),
+  color: z.string(),
+  mastered: z.boolean(),
+});
+
+export const ListFlashcardsInputSchema = z.object({
+  documentId: z.string().min(1),
+});
+
+export const SaveFlashcardsInputSchema = z.object({
+  documentId: z.string().min(1),
+  cards: z.array(FlashcardItemSchema),
+});
+
+export const ListVersionsInputSchema = z.object({
+  documentId: z.string().min(1),
+});
+
+export const CreateVersionSnapshotInputSchema = z.object({
+  documentId: z.string().min(1),
+  filePath: z.string().min(1),
+  label: z.string().min(1),
+  author: z.string().min(1).default('You'),
+  summary: z.string().default('Manual snapshot'),
+});
+
+export const RestoreVersionSnapshotInputSchema = z.object({
+  documentId: z.string().min(1),
+  versionId: z.string().min(1),
+  targetFilePath: z.string().min(1),
+});
+
+export const CheckUpdatesInputSchema = z.object({
+  feedUrl: z.string().optional(),
+});
+
 export const UpdateSettingsInputSchema = z.object({
   theme: ThemePreferenceSchema.optional(),
   aiProvider: z.enum(['ollama', 'openai', 'anthropic', 'gemini']).optional(),
@@ -125,4 +185,11 @@ export type AiIndexInput = z.infer<typeof AiIndexInputSchema>;
 export type AiIndexResultPayload = z.infer<typeof AiIndexResultSchema>;
 export type AiAskInput = z.infer<typeof AiAskInputSchema>;
 export type AiAskResultPayload = z.infer<typeof AiAskResultSchema>;
+export type LookupTermInput = z.infer<typeof LookupTermInputSchema>;
+export type ExportCitationInput = z.infer<typeof ExportCitationInputSchema>;
+export type TableToCsvInput = z.infer<typeof TableToCsvInputSchema>;
+export type MathOcrInput = z.infer<typeof MathOcrInputSchema>;
+export type SaveFlashcardsInput = z.infer<typeof SaveFlashcardsInputSchema>;
+export type CreateVersionSnapshotInput = z.infer<typeof CreateVersionSnapshotInputSchema>;
+export type RestoreVersionSnapshotInput = z.infer<typeof RestoreVersionSnapshotInputSchema>;
 export type UpdateSettingsInput = z.infer<typeof UpdateSettingsInputSchema>;

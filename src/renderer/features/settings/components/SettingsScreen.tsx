@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type {
   AiProviderKind,
   ShortcutRegistry,
   ThemePreference,
 } from '@shared/domain';
 import {
+  Badge,
   Button,
   Input,
   Kbd,
@@ -47,6 +48,19 @@ export function SettingsScreen({
   const [modelInput, setModelInput] = useState(aiModel);
   const [endpointInput, setEndpointInput] = useState(aiEndpoint);
   const [apiKeyInput, setApiKeyInput] = useState(aiApiKey);
+  const [diagnostics, setDiagnostics] = useState<{
+    readonly appVersion: string;
+    readonly dbEngine: string;
+    readonly crashLogCount: number;
+  } | null>(null);
+  const [updateMsg, setUpdateMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!window.pdfStudio?.extras?.getDiagnostics) return;
+    void window.pdfStudio.extras.getDiagnostics().then((res) => {
+      if (res.ok) setDiagnostics(res.value);
+    });
+  }, []);
 
   return (
     <ToolWorkspace
@@ -60,6 +74,7 @@ export function SettingsScreen({
             <Tabs.Trigger value="appearance">Theme</Tabs.Trigger>
             <Tabs.Trigger value="shortcuts">Shortcuts</Tabs.Trigger>
             <Tabs.Trigger value="ai">AI Provider</Tabs.Trigger>
+            <Tabs.Trigger value="updates">Updates &amp; Diagnostics</Tabs.Trigger>
           </Tabs.List>
 
           <Tabs.Content value="appearance">
@@ -205,6 +220,47 @@ export function SettingsScreen({
                   />
                 }
               />
+            </Panel>
+          </Tabs.Content>
+
+          <Tabs.Content value="updates">
+            <Panel className="space-y-3 p-4" scrollable={false}>
+              <PropertyRow
+                label="Database Engine"
+                control={
+                  <Badge variant="subtle">
+                    {diagnostics?.dbEngine === 'sqlite' ? 'SQLite (WAL)' : 'SQLite'}
+                  </Badge>
+                }
+              />
+              <PropertyRow
+                label="Crash Reports Logged"
+                control={
+                  <Badge variant="neutral">{diagnostics?.crashLogCount ?? 0} local log(s)</Badge>
+                }
+              />
+              <PropertyRow
+                label="Application Updates"
+                description={`Current version: ${diagnostics?.appVersion ?? '0.1.0'}`}
+                control={
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      if (!window.pdfStudio?.extras) {
+                        setUpdateMsg('PDF Studio 0.1.0 is up to date.');
+                        return;
+                      }
+                      void window.pdfStudio.extras.checkUpdates().then((res) => {
+                        setUpdateMsg(res.ok ? res.value.message : res.error.message);
+                      });
+                    }}
+                  >
+                    Check for Updates
+                  </Button>
+                }
+              />
+              {updateMsg ? <Badge variant="accent">{updateMsg}</Badge> : null}
             </Panel>
           </Tabs.Content>
         </Tabs>

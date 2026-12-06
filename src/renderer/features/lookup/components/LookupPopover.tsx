@@ -23,7 +23,11 @@ export function LookupPopover({
   useEffect(() => {
     if (!open || !term.trim()) return;
     setLoading(true);
-    void mockLookupService.lookup(term).then((res) => {
+    const extrasBridge = window.pdfStudio?.extras;
+    const promise = extrasBridge
+      ? extrasBridge.lookup({ term })
+      : mockLookupService.lookup(term);
+    void promise.then((res) => {
       if (res.ok) {
         setResult(res.value);
       }

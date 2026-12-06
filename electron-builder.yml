@@ -1,0 +1,44 @@
+appId: com.pdfstudio.app
+productName: PDF Studio
+copyright: Copyright © 2026 PDF Studio
+directories:
+  buildResources: build
+  output: dist
+files:
+  - out/**/*
+  - package.json
+  - "!node_modules/**/*.map"
+asar: true
+fileAssociations:
+  - ext: pdf
+    name: PDF Document
+    role: Editor
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  signAndEditExecutable: true
+  verifyUpdateCodeSignature: false
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+mac:
+  category: public.app-category.productivity
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  target:
+    - dmg
+    - zip
+linux:
+  category: Office
+  target:
+    - AppImage
+    - deb
+publish:
+  provider: generic
+  url: https://updates.pdfstudio.local/releases

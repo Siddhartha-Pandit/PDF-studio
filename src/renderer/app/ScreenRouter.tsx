@@ -12,7 +12,7 @@ import {
   PortfolioScreen,
   WebCaptureScreen,
 } from '@renderer/features/convert';
-import { FlashcardsScreen } from '@renderer/features/flashcards';
+import { FlashcardsScreen, ScholarToolsScreen } from '@renderer/features/flashcards';
 import { FormBuilderScreen } from '@renderer/features/forms';
 import { LibraryScreen } from '@renderer/features/library';
 import { MeasureScreen } from '@renderer/features/measure';
@@ -312,11 +312,34 @@ export function ScreenRouter({
     case 'measure':
       return <MeasureScreen onBack={backToViewer} />;
     case 'flashcards':
-      return <FlashcardsScreen onBack={backToViewer} />;
+      return (
+        <FlashcardsScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onBack={backToViewer}
+        />
+      );
     case 'versions':
-      return <VersionHistoryScreen onBack={backToViewer} />;
+      return (
+        <VersionHistoryScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'plugins':
       return <PluginManagerScreen onBack={backToViewer} />;
+    case 'scholar':
+      return (
+        <ScholarToolsScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onBack={backToViewer}
+        />
+      );
     case 'settings':
       return (
         <SettingsScreen

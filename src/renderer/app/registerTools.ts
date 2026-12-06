@@ -538,6 +538,15 @@ export function registerAllTools(
       run: () => callbacks.openScreen('plugins'),
     },
     {
+      id: 'pro.scholar',
+      label: 'Scholar & Data Tools',
+      icon: 'BookOpen',
+      category: 'pro',
+      mode: 'both',
+      description: 'Export BibTeX/APA/MLA citations, Table to CSV, and Math OCR to LaTeX',
+      run: () => callbacks.openScreen('scholar'),
+    },
+    {
       id: 'pro.settings',
       label: 'Settings',
       icon: 'Settings',

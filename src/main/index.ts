@@ -115,7 +115,9 @@ void app.whenReady().then(async () => {
   configureContentSecurityPolicy();
 
   const container = createMainContainer();
+  container.shippingService.initializeCrashReporting();
   await container.themeService.initialize();
+  await container.pluginHostService.initialize();
   shutdownWorkers = () => container.workerManager.shutdownAll();
   cleanupIpc = registerAllIpc(container, () => {
     const copy = [...pendingOpenPaths];
