@@ -50,7 +50,13 @@ import type {
   SetFormFieldInput,
   SignDocumentInput,
 } from './securityForms.contract';
-import type { CompareDocumentsInput } from './proAi.contract';
+import type {
+  AiAskInput,
+  AiAskResultPayload,
+  AiIndexInput,
+  AiIndexResultPayload,
+  CompareDocumentsInput,
+} from './proAi.contract';
 import type { ThemeStatePayload } from './theme.contract';
 
 export interface IPdfStudioApi {
@@ -167,5 +173,9 @@ export interface IPdfStudioApi {
   readonly compare: {
     run(input: CompareDocumentsInput): Promise<Result<ICompareReport, IAppError>>;
     pickPdf(): Promise<Result<string | null, IAppError>>;
+  };
+  readonly ai: {
+    indexDocument(input: AiIndexInput): Promise<Result<AiIndexResultPayload, IAppError>>;
+    ask(input: AiAskInput): Promise<Result<AiAskResultPayload, IAppError>>;
   };
 }

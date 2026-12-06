@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BoundingBoxSchema } from './common.contract';
 import { ThemePreferenceSchema } from './theme.contract';
 
 export const CompareDocumentsInputSchema = z.object({
@@ -17,16 +18,55 @@ export const RunAutomationInputSchema = z.object({
   stepIds: z.array(z.string().min(1)).min(1),
 });
 
+export const AiDocumentRefSchema = z.object({
+  documentId: z.string().min(1),
+  title: z.string().min(1),
+  filePath: z.string().min(1).optional(),
+  fallbackText: z.string().optional(),
+});
+
 export const AiIndexInputSchema = z.object({
   documentId: z.string().min(1),
+  filePath: z.string().min(1).optional(),
+  fallbackText: z.string().optional(),
+  providerId: z.enum(['ollama', 'openai', 'anthropic', 'gemini']).default('ollama'),
+  model: z.string().optional(),
+  endpoint: z.string().optional(),
+  apiKey: z.string().optional(),
+});
+
+export const AiIndexResultSchema = z.object({
+  documentId: z.string(),
+  chunkCount: z.number().int().nonnegative(),
+  pageCount: z.number().int().nonnegative(),
+});
+
+export const AiCitationPayloadSchema = z.object({
+  pageNumber: z.number().int().positive(),
+  excerpt: z.string(),
+  documentId: z.string().optional(),
+  documentTitle: z.string().optional(),
+  bbox: BoundingBoxSchema.optional(),
 });
 
 export const AiAskInputSchema = z.object({
   documentId: z.string().min(1),
+  documents: z.array(AiDocumentRefSchema).optional(),
   prompt: z.string().min(1),
+  task: z.enum(['qa', 'summary', 'outline', 'audio']).default('qa'),
   providerId: z.string().min(1),
   model: z.string().min(1),
+  endpoint: z.string().optional(),
+  apiKey: z.string().optional(),
   topK: z.number().int().min(1).max(20).default(5),
+});
+
+export const AiAskResultSchema = z.object({
+  answer: z.string(),
+  task: z.enum(['qa', 'summary', 'outline', 'audio']),
+  citations: z.array(AiCitationPayloadSchema),
+  audioScript: z.string().optional(),
+  usedFallback: z.boolean(),
 });
 
 export const TogglePluginInputSchema = z.object({
@@ -42,5 +82,9 @@ export const UpdateSettingsInputSchema = z.object({
 
 export type CompareDocumentsInput = z.infer<typeof CompareDocumentsInputSchema>;
 export type PreflightInput = z.infer<typeof PreflightInputSchema>;
+export type AiDocumentRefInput = z.infer<typeof AiDocumentRefSchema>;
+export type AiIndexInput = z.infer<typeof AiIndexInputSchema>;
+export type AiIndexResultPayload = z.infer<typeof AiIndexResultSchema>;
 export type AiAskInput = z.infer<typeof AiAskInputSchema>;
+export type AiAskResultPayload = z.infer<typeof AiAskResultSchema>;
 export type UpdateSettingsInput = z.infer<typeof UpdateSettingsInputSchema>;

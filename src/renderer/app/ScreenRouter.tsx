@@ -286,8 +286,10 @@ export function ScreenRouter({
           shortcutRegistry={shortcutRegistry}
           aiProvider={providerConfig.provider}
           aiModel={providerConfig.model}
-          onChangeAiConfig={(provider, model) =>
-            setProviderConfig({ ...providerConfig, provider, model })
+          aiEndpoint={providerConfig.endpoint}
+          aiApiKey={providerConfig.apiKey}
+          onChangeAiConfig={(provider, model, endpoint, apiKey) =>
+            setProviderConfig({ ...providerConfig, provider, model, endpoint, apiKey })
           }
           onBack={backToViewer}
         />

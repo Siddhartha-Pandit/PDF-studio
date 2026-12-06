@@ -166,6 +166,10 @@ const pdfStudioApi: IPdfStudioApi = {
     run: (input) => ipcRenderer.invoke(IPC_CHANNELS.COMPARE_RUN, input),
     pickPdf: () => ipcRenderer.invoke(IPC_CHANNELS.COMPARE_PICK_PDF),
   },
+  ai: {
+    indexDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_INDEX_DOCUMENT, input),
+    ask: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ASK, input),
+  },
 };
 
 contextBridge.exposeInMainWorld('pdfStudio', pdfStudioApi);

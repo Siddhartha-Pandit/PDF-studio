@@ -137,6 +137,7 @@ export {
 } from './compare';
 export {
   type AiProviderKind,
+  type AiTaskKind,
   type IAiAssistantService,
   type IAiCitation,
   type IAiMessage,

@@ -44,13 +44,14 @@ import {
   type ISidebarRailItem,
 } from '@renderer/design-system';
 import { t, useCommandStack, useHotkey } from '@renderer/lib';
-import { AiAssistantPanel } from '@renderer/features/ai';
+import { AiAssistantPanel, useAiStore } from '@renderer/features/ai';
 import {
   AnnotationExportDialog,
   AnnotationsSidebarPanel,
   AnnotationToolbar,
   CommentsPanel,
   PdfAnnotationOverlay,
+  pdfRectToScreenRect,
   SelectionFloatingToolbar,
   screenRectToPdfRect,
   useAnnotationStore,
@@ -102,6 +103,7 @@ export function AppShell(): JSX.Element {
   const viewer = useViewerStore();
   const annotationStore = useAnnotationStore();
   const editingStore = useEditingStore();
+  const aiStore = useAiStore();
 
   const [mode, setMode] = useState<AppMode>(() => modeController.getMode());
   const [pendingUnsavedAction, setPendingUnsavedAction] = useState<PendingUnsavedAction>(null);
@@ -446,8 +448,19 @@ export function AppShell(): JSX.Element {
         setLookupState({ open: true, term: viewer.selectedText ?? '', tab: 'translate' })
       }
       onAskAi={() => {
+        const quote = viewer.selectedText ?? '';
         workspace.setRightPanelSection('ai');
         viewer.setSelectedText(null);
+        if (quote && activeTab) {
+          void aiStore.askQuestion(`Explain this passage: "${quote}"`, activeTab.title, {
+            task: 'qa',
+            activeDoc: {
+              documentId: activeTab.id,
+              title: activeTab.title,
+              ...(isRealPdf && activeTab.filePath ? { filePath: activeTab.filePath } : {}),
+            },
+          });
+        }
       }}
       onDismiss={() => viewer.setSelectedText(null)}
     />
@@ -796,6 +809,30 @@ export function AppShell(): JSX.Element {
                     onSelectAnnotation={annotationStore.setSelectedAnnotationId}
                     onCreateAnnotation={executeAddAnnotation}
                   />
+                  {aiStore.activeCitation?.bbox &&
+                  aiStore.activeCitation.pageNumber === metrics.pageNumber &&
+                  (!aiStore.activeCitation.documentId ||
+                    aiStore.activeCitation.documentId === documentId) ? (
+                    (() => {
+                      const citeScreen = pdfRectToScreenRect(
+                        aiStore.activeCitation.bbox,
+                        metrics,
+                        scale,
+                      );
+                      return (
+                        <div
+                          aria-label="AI citation highlight"
+                          style={{
+                            left: `${citeScreen.x}px`,
+                            top: `${citeScreen.y}px`,
+                            width: `${Math.max(20, citeScreen.width)}px`,
+                            height: `${Math.max(14, citeScreen.height)}px`,
+                          }}
+                          className="pointer-events-none absolute z-[6] rounded-xs border-2 border-accent bg-accent-subtle"
+                        />
+                      );
+                    })()
+                  ) : null}
                   {acroFormFields.length > 0 && activeTab?.id === documentId ? (
                     <PdfFormOverlay
                       pageNumber={metrics.pageNumber}
@@ -1010,8 +1047,18 @@ export function AppShell(): JSX.Element {
                 </Tabs.Content>
                 <Tabs.Content value="ai" className="mt-0 flex-1 overflow-y-auto">
                   <AiAssistantPanel
+                    documentId={activeTab?.id ?? null}
                     documentTitle={activeTab?.title ?? 'Document'}
+                    activeTab={activeTab}
+                    openTabs={viewer.tabs}
+                    pdfjsSessionIds={viewer.pdfjsSessionIds}
                     onJumpToPage={viewer.setCurrentPage}
+                    onJumpToCitation={(citation) => {
+                      if (citation.documentId && citation.documentId !== activeTab?.id) {
+                        viewer.setActiveTab(citation.documentId);
+                      }
+                      viewer.setCurrentPage(citation.pageNumber);
+                    }}
                   />
                 </Tabs.Content>
               </Tabs>

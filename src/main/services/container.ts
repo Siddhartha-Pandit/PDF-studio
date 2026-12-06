@@ -1,8 +1,11 @@
 import { app } from 'electron';
-import type { IDocumentRepository, ISettingsStore } from '@shared/domain';
+import type { AiProviderRegistry, IDocumentRepository, ISettingsStore } from '@shared/domain';
 import { FileDocumentRepository } from '@main/db/documentRepository';
 import { WorkerManager } from '@main/workers/workerManager';
+import { AiPipelineService } from './aiPipelineService';
+import { createDefaultAiProviderRegistry } from './aiProviders';
 import { DocumentFileService } from './documentFileService';
+import { LocalEmbeddingStore } from './localEmbeddingStore';
 import { PdfAnnotationService } from './pdfAnnotationService';
 import { PdfCompareService } from './pdfCompareService';
 import { PdfEditingService } from './pdfEditingService';
@@ -26,6 +29,9 @@ export interface IMainContainer {
   readonly pdfSecurityService: PdfSecurityService;
   readonly workerManager: WorkerManager;
   readonly webCaptureService: WebCaptureService;
+  readonly embeddingStore: LocalEmbeddingStore;
+  readonly aiProviderRegistry: AiProviderRegistry;
+  readonly aiPipelineService: AiPipelineService;
 }
 
 /**
@@ -45,6 +51,9 @@ export function createMainContainer(): IMainContainer {
   const pdfSecurityService = new PdfSecurityService();
   const workerManager = new WorkerManager();
   const webCaptureService = new WebCaptureService();
+  const embeddingStore = new LocalEmbeddingStore(userDataDir);
+  const aiProviderRegistry = createDefaultAiProviderRegistry();
+  const aiPipelineService = new AiPipelineService(embeddingStore, aiProviderRegistry);
 
   return {
     settingsStore,
@@ -59,5 +68,8 @@ export function createMainContainer(): IMainContainer {
     pdfSecurityService,
     workerManager,
     webCaptureService,
+    embeddingStore,
+    aiProviderRegistry,
+    aiPipelineService,
   };
 }

@@ -21,7 +21,14 @@ export interface ISettingsScreenProps {
   readonly shortcutRegistry: ShortcutRegistry;
   readonly aiProvider: AiProviderKind;
   readonly aiModel: string;
-  readonly onChangeAiConfig: (provider: AiProviderKind, model: string) => void;
+  readonly aiEndpoint?: string;
+  readonly aiApiKey?: string;
+  readonly onChangeAiConfig: (
+    provider: AiProviderKind,
+    model: string,
+    endpoint?: string,
+    apiKey?: string,
+  ) => void;
   readonly onBack: () => void;
 }
 
@@ -31,11 +38,15 @@ export function SettingsScreen({
   shortcutRegistry,
   aiProvider,
   aiModel,
+  aiEndpoint = '',
+  aiApiKey = '',
   onChangeAiConfig,
   onBack,
 }: ISettingsScreenProps): JSX.Element {
   const [shortcuts, setShortcuts] = useState(() => shortcutRegistry.getAll());
   const [modelInput, setModelInput] = useState(aiModel);
+  const [endpointInput, setEndpointInput] = useState(aiEndpoint);
+  const [apiKeyInput, setApiKeyInput] = useState(aiApiKey);
 
   return (
     <ToolWorkspace
@@ -108,7 +119,14 @@ export function SettingsScreen({
                 control={
                   <Select
                     value={aiProvider}
-                    onValueChange={(val) => onChangeAiConfig(val as AiProviderKind, modelInput)}
+                    onValueChange={(val) =>
+                      onChangeAiConfig(
+                        val as AiProviderKind,
+                        modelInput,
+                        endpointInput || undefined,
+                        apiKeyInput || undefined,
+                      )
+                    }
                   >
                     <Select.Trigger aria-label="AI Provider" size="sm" className="w-40">
                       <Select.Value />
@@ -132,7 +150,57 @@ export function SettingsScreen({
                     value={modelInput}
                     onChange={(e) => {
                       setModelInput(e.target.value);
-                      onChangeAiConfig(aiProvider, e.target.value);
+                      onChangeAiConfig(
+                        aiProvider,
+                        e.target.value,
+                        endpointInput || undefined,
+                        apiKeyInput || undefined,
+                      );
+                    }}
+                  />
+                }
+              />
+              <PropertyRow
+                label="Endpoint URL"
+                description="Ollama host or custom OpenAI-compatible base URL"
+                control={
+                  <Input
+                    size="sm"
+                    aria-label="AI Endpoint"
+                    className="w-48"
+                    placeholder="http://localhost:11434"
+                    value={endpointInput}
+                    onChange={(e) => {
+                      setEndpointInput(e.target.value);
+                      onChangeAiConfig(
+                        aiProvider,
+                        modelInput,
+                        e.target.value || undefined,
+                        apiKeyInput || undefined,
+                      );
+                    }}
+                  />
+                }
+              />
+              <PropertyRow
+                label="API Key"
+                description="Optional for local Ollama; required for cloud providers"
+                control={
+                  <Input
+                    size="sm"
+                    type="password"
+                    aria-label="AI API Key"
+                    className="w-48"
+                    placeholder="sk-... / key"
+                    value={apiKeyInput}
+                    onChange={(e) => {
+                      setApiKeyInput(e.target.value);
+                      onChangeAiConfig(
+                        aiProvider,
+                        modelInput,
+                        endpointInput || undefined,
+                        e.target.value || undefined,
+                      );
                     }}
                   />
                 }

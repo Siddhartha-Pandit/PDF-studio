@@ -1,4 +1,5 @@
 import type { IMainContainer } from '@main/services/container';
+import { registerAiIpc } from './ai.ipc';
 import { registerAnnotationIpc } from './annotation.ipc';
 import { registerAppIpc } from './app.ipc';
 import { registerCompareIpc } from './compare.ipc';
@@ -22,6 +23,7 @@ export function registerAllIpc(
       consumePendingPaths,
     }),
     registerAnnotationIpc(container.pdfAnnotationService),
+    registerAiIpc(container.aiPipelineService),
     registerCompareIpc(container.pdfCompareService),
     registerEditingIpc(container.pdfEditingService),
     registerFormsIpc(container.pdfFormService),
