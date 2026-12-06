@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ok } from '@shared/domain';
@@ -57,24 +57,26 @@ describe.each(['light', 'dark'] as const)('Phase 7 Review, Dynamic Stamps & Comp
     expect(screen.getByText('Clarify indemnification cap')).toBeInTheDocument();
 
     // CRDT merge merges remote replies without dropping local replies
-    useAnnotationStore.getState().mergeRemoteAnnotations('doc-1', [
-      {
-        id: 'ann-1',
-        documentId: 'doc-1',
-        pageNumber: 1,
-        type: 'note',
-        color: 'yellow',
-        quote: 'Clause 4',
-        comment: 'Clarify indemnification cap',
-        author: 'Elena',
-        createdAt: '09:30',
-        status: 'resolved',
-        replies: [
-          { id: 'remote-r1', author: 'Marcus', text: 'Looks good to me', createdAt: '09:40' },
-        ],
-        rects: [{ x: 72, y: 680, width: 26, height: 26 }],
-      },
-    ]);
+    act(() => {
+      useAnnotationStore.getState().mergeRemoteAnnotations('doc-1', [
+        {
+          id: 'ann-1',
+          documentId: 'doc-1',
+          pageNumber: 1,
+          type: 'note',
+          color: 'yellow',
+          quote: 'Clause 4',
+          comment: 'Clarify indemnification cap',
+          author: 'Elena',
+          createdAt: '09:30',
+          status: 'resolved',
+          replies: [
+            { id: 'remote-r1', author: 'Marcus', text: 'Looks good to me', createdAt: '09:40' },
+          ],
+          rects: [{ x: 72, y: 680, width: 26, height: 26 }],
+        },
+      ]);
+    });
     expect(screen.getByText('Looks good to me')).toBeInTheDocument();
   });
 

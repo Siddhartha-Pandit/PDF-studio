@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
-import { PDFDocument, PDFName } from 'pdf-lib';
+import { PDFArray, PDFDocument, PDFName, PDFRawStream } from 'pdf-lib';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import {
   err,
@@ -200,10 +201,22 @@ async function computePageStructureSignatures(bytes: Uint8Array): Promise<readon
   const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
   return doc.getPages().map((page) => {
     const { width, height } = page.getSize();
+    const hasher = createHash('sha256');
+    hasher.update(`${Math.round(width)}x${Math.round(height)}:`);
     const contents = page.node.lookup(PDFName.of('Contents'));
-    const contentText = contents ? contents.toString() : '';
+    if (contents instanceof PDFRawStream) {
+      hasher.update(contents.getContents());
+    } else if (contents instanceof PDFArray) {
+      for (let i = 0; i < contents.size(); i += 1) {
+        const stream = doc.context.lookup(contents.get(i));
+        if (stream instanceof PDFRawStream) {
+          hasher.update(stream.getContents());
+        }
+      }
+    }
     const annots = page.node.Annots();
-    return `${Math.round(width)}x${Math.round(height)}:${contentText.length}:${annots?.size() ?? 0}:${contentText.slice(0, 120)}`;
+    hasher.update(`:annots=${annots?.size() ?? 0}`);
+    return hasher.digest('hex');
   });
 }
 

@@ -119,14 +119,14 @@
 All feature modules expose their public API strictly through `index.ts` and consume mock services behind `src/shared/domain` interfaces:
 
 - `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `PdfPageView`, `PdfThumbnailItem`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `pdfjsEngine` (`PdfjsEngine`), `useViewerStore`, `mockDocumentService`
-- `annotations` (`src/renderer/features/annotations/index.ts`): `PdfAnnotationOverlay`, `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel`, `AnnotationExportDialog`, `screenPointToPdfPoint`, `pdfPointToScreenPoint`, `screenRectToPdfRect`, `pdfRectToScreenRect`, `domSelectionToScreenRects`, `useAnnotationStore`, `mockAnnotationService`
+- `annotations` (`src/renderer/features/annotations/index.ts`): `PdfAnnotationOverlay`, `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel` (threaded replies, resolve/reopen, live BroadcastChannel CRDT sync), `AnnotationExportDialog`, `formatDynamicStampLabel` (`STAMP_PRESETS`), `BroadcastReviewSyncProvider`, `screenPointToPdfPoint`, `pdfPointToScreenPoint`, `screenRectToPdfRect`, `pdfRectToScreenRect`, `domSelectionToScreenRects`, `useAnnotationStore`, `mockAnnotationService`
 - `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `EditToolInspector`, `PdfEditOverlay`, `PropertiesPanel`, `useEditingStore`, `createContentEditCommand`
 - `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
 - `ai` (`src/renderer/features/ai/index.ts`): `AiAssistantPanel`, `useAiStore`, `mockAiAssistantService`
 - `tools` (`src/renderer/features/tools/index.ts`): `AllToolsScreen` (rendered from `ToolRegistry`)
 - `library` (`src/renderer/features/library/index.ts`): `LibraryScreen`
 - `organize` (`src/renderer/features/organize/index.ts`): `MergeScreen`, `OrganizePagesScreen`
-- `compare` (`src/renderer/features/compare/index.ts`): `CompareScreen`
+- `compare` (`src/renderer/features/compare/index.ts`): `CompareScreen` (Side-by-Side, Text Diff, RGBA Pixel Diff heatmap), `computeRgbaPixelDiff`, `renderComparePagePixelDiff`
 - `security` (`src/renderer/features/security/index.ts`): `RedactScreen`, `ProtectScreen` (Encrypt/Unlock AES-256 & 128-bit RC4, encryption status inspection, Sanitize, Bates Numbering)
 - `forms` (`src/renderer/features/forms/index.ts`): `FormBuilderScreen` (AcroForm list/add/fill/delete/flatten via `PdfFormService`), `PdfFormOverlay` (interactive in-viewer AcroForm field overlay)
 - `signatures` (`src/renderer/features/signatures/index.ts`): `FillSignScreen` (Visual signature pad + typed signature + X.509 incremental save with placement & existing signature-field binding), `RequestSignaturesScreen`
@@ -138,6 +138,7 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `PdfFormService` (`src/main/services/pdfFormService.ts`) + `forms.ipc.ts`: AcroForm field discovery, filling, creation (`text`, `checkbox`, `radio`, `dropdown`, `date`, `signature`), deletion (`deleteField`), and flattening via `pdf-lib`.
 - `PdfSignatureService` (`src/main/services/pdfSignatureService.ts`) + `security.ipc.ts`: Visual signature placement (`applyVisualSignature`), X.509 PKCS#7 detached certificate signing with true PDF incremental updates (`signDocument`, supporting new or existing `fieldName`), PFX/P12 loading via `node-forge`, and signature hash verification (`listSignatures`).
 - `PdfSecurityService` (`src/main/services/pdfSecurityService.ts`) + `security.ipc.ts`: Security inspection (`inspectSecurity`), AES-256 & 128-bit encryption/decryption (`@pdfsmaller/pdf-encrypt`, `@pdfsmaller/pdf-decrypt`), true content-stream/image redaction (`redactDocument`), metadata/JavaScript/AcroForm-action/embedded-file/OCG sanitization (`sanitizeDocument`), and Bates numbering (`applyBatesNumbering`).
+- `PdfCompareService` (`src/main/services/pdfCompareService.ts`) + `compare.ipc.ts`: `IComparer` real per-page PDF.js text extraction + LCS line diffing + SHA-256 content-stream structural comparison (`compare:run`, `compare:pickPdf`).
 - `pdfFileHelpers.ts` (`src/main/utils/pdfFileHelpers.ts`): `toUint8Array`, `atomicWriteBytes`, `parsePageRange`, `decodePdfString`, `readNumberArray`.
 - `ocr` (`src/renderer/features/ocr/index.ts`): `OcrScreen`
 - `convert` (`src/renderer/features/convert/index.ts`): `ConvertToPdfScreen`, `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`, `renderTabPagesToPng`
