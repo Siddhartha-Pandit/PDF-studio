@@ -38,6 +38,16 @@ export const FlattenFormInputSchema = z.object({
   filePath: z.string().min(1),
 });
 
+export const DeleteFormFieldInputSchema = z.object({
+  documentId: z.string().min(1),
+  filePath: z.string().min(1),
+  fieldName: z.string().min(1),
+});
+
+export const InspectSecurityInputSchema = z.object({
+  filePath: z.string().min(1),
+});
+
 export const ListSignaturesInputSchema = z.object({
   documentId: z.string().min(1),
   filePath: z.string().min(1),
@@ -61,6 +71,7 @@ export const SignDocumentInputSchema = z.object({
   reason: z.string().min(1),
   location: z.string().optional(),
   commonName: z.string().optional(),
+  fieldName: z.string().min(1).optional(),
   visualRect: z
     .object({
       pageNumber: z.number().int().positive(),
@@ -126,7 +137,9 @@ export const BatesNumberingInputSchema = z.object({
 export type ListFormFieldsInput = z.infer<typeof ListFormFieldsInputSchema>;
 export type SetFormFieldInput = z.infer<typeof SetFormFieldInputSchema>;
 export type AddFormFieldInput = z.infer<typeof AddFormFieldInputSchema>;
+export type DeleteFormFieldInput = z.infer<typeof DeleteFormFieldInputSchema>;
 export type FlattenFormInput = z.infer<typeof FlattenFormInputSchema>;
+export type InspectSecurityInput = z.infer<typeof InspectSecurityInputSchema>;
 export type ListSignaturesInput = z.infer<typeof ListSignaturesInputSchema>;
 export type ApplyVisualSignatureInput = z.infer<typeof ApplyVisualSignatureInputSchema>;
 export type SignDocumentInput = z.infer<typeof SignDocumentInputSchema>;

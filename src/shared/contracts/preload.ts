@@ -38,8 +38,10 @@ import type {
   ApplyVisualSignatureInput,
   BatesNumberingInput,
   DecryptDocumentInput,
+  DeleteFormFieldInput,
   EncryptDocumentInput,
   FlattenFormInput,
+  InspectSecurityInput,
   ListFormFieldsInput,
   ListSignaturesInput,
   RedactDocumentInput,
@@ -139,9 +141,13 @@ export interface IPdfStudioApi {
     list(input: ListFormFieldsInput): Promise<Result<readonly IAcroFormField[], IAppError>>;
     setField(input: SetFormFieldInput): Promise<Result<readonly IAcroFormField[], IAppError>>;
     addField(input: AddFormFieldInput): Promise<Result<IAcroFormField, IAppError>>;
+    deleteField(input: DeleteFormFieldInput): Promise<Result<readonly IAcroFormField[], IAppError>>;
     flatten(input: FlattenFormInput): Promise<Result<string, IAppError>>;
   };
   readonly security: {
+    inspectSecurity(
+      input: InspectSecurityInput,
+    ): Promise<Result<{ readonly encrypted: boolean; readonly algorithm?: string }, IAppError>>;
     listSignatures(input: ListSignaturesInput): Promise<Result<readonly ISignatureRecord[], IAppError>>;
     applyVisualSignature(input: ApplyVisualSignatureInput): Promise<Result<string, IAppError>>;
     signDocument(

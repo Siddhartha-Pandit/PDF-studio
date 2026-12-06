@@ -18,6 +18,7 @@ import {
 } from 'pdf-lib';
 import type {
   AddFormFieldInput,
+  DeleteFormFieldInput,
   FlattenFormInput,
   ListFormFieldsInput,
   SetFormFieldInput,
@@ -138,6 +139,52 @@ export class PdfFormService {
       return err({
         code: 'FORM_ADD_FAILED',
         message: cause instanceof Error ? cause.message : 'Failed to add form field.',
+        cause,
+      });
+    }
+  }
+
+  /**
+   * Deletes an AcroForm field and all of its widget annotations atomically.
+   */
+  public async deleteField(
+    input: DeleteFormFieldInput,
+  ): Promise<Result<readonly IAcroFormField[], IAppError>> {
+    try {
+      const resolved = resolve(input.filePath);
+      const bytes = toUint8Array(await readFile(resolved));
+      const doc = await PDFDocument.load(bytes);
+      const form = doc.getForm();
+      const field = form.getFieldMaybe(input.fieldName);
+      if (!field) {
+        return err({
+          code: 'FIELD_NOT_FOUND',
+          message: `Form field "${input.fieldName}" was not found.`,
+        });
+      }
+
+      const pages = doc.getPages();
+      for (const widget of field.acroField.getWidgets()) {
+        const widgetRef = doc.context.getObjectRef(widget.dict);
+        if (widgetRef) {
+          for (const page of pages) {
+            page.node.removeAnnot(widgetRef);
+          }
+        }
+      }
+      if (field instanceof PDFSignature) {
+        for (const page of pages) {
+          page.node.removeAnnot(field.ref);
+        }
+      }
+      form.acroForm.removeField(field.acroField);
+
+      await atomicWriteBytes(resolved, await doc.save());
+      return ok(this.extractFields(doc));
+    } catch (cause) {
+      return err({
+        code: 'FORM_DELETE_FAILED',
+        message: cause instanceof Error ? cause.message : 'Failed to delete form field.',
         cause,
       });
     }

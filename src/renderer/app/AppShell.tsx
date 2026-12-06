@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AnnotationType,
   AppMode,
+  IAcroFormField,
   IAnnotationGeometry,
   IBoundingBox,
   IPageMetrics,
@@ -63,6 +64,7 @@ import {
   PropertiesPanel,
   useEditingStore,
 } from '@renderer/features/editing';
+import { PdfFormOverlay } from '@renderer/features/forms';
 import { LookupPopover } from '@renderer/features/lookup';
 import {
   DocumentTabs,
@@ -109,6 +111,7 @@ export function AppShell(): JSX.Element {
     tab: 'define' | 'translate';
   }>({ open: false, term: '', tab: 'define' });
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [acroFormFields, setAcroFormFields] = useState<readonly IAcroFormField[]>([]);
   const toolsRegisteredRef = useRef(false);
 
   const activeTab = viewer.tabs.find((tab) => tab.id === viewer.activeTabId) ?? null;
@@ -155,13 +158,22 @@ export function AppShell(): JSX.Element {
 
   useEffect(() => modeController.subscribe(setMode), [modeController]);
 
-  // Load real PDF annotations from disk whenever a PDF.js-backed tab opens/activates.
+  // Load real PDF annotations and AcroForm fields from disk whenever a PDF.js-backed tab opens/activates.
   useEffect(() => {
     if (activeTab && viewer.pdfjsSessionIds[activeTab.id]) {
       void annotationStore.loadDocumentAnnotations(activeTab.id, activeTab.filePath);
+      if (window.pdfStudio?.forms && activeTab.filePath) {
+        void window.pdfStudio.forms
+          .list({ documentId: activeTab.id, filePath: activeTab.filePath })
+          .then((res) => {
+            setAcroFormFields(res.ok ? res.value : []);
+          });
+      }
+    } else {
+      setAcroFormFields([]);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab?.id, activeTab?.filePath]);
+  }, [activeTab?.id, activeTab?.filePath, workspace.activeScreen]);
 
   // Hydrate recents and handle OS "Open With" file paths on startup & runtime.
   useEffect(() => {
@@ -768,21 +780,46 @@ export function AppShell(): JSX.Element {
                   }}
                 />
               ) : (
-                <PdfAnnotationOverlay
-                  documentId={documentId}
-                  pageNumber={metrics.pageNumber}
-                  pageMetrics={metrics}
-                  scale={scale}
-                  annotations={annotationStore.annotations.filter(
-                    (ann) => ann.documentId === documentId && ann.pageNumber === metrics.pageNumber,
-                  )}
-                  activeTool={annotationStore.activeTool}
-                  activeColor={annotationStore.activeColor}
-                  activeStampLabel={annotationStore.activeStampLabel}
-                  selectedAnnotationId={annotationStore.selectedAnnotationId}
-                  onSelectAnnotation={annotationStore.setSelectedAnnotationId}
-                  onCreateAnnotation={executeAddAnnotation}
-                />
+                <>
+                  <PdfAnnotationOverlay
+                    documentId={documentId}
+                    pageNumber={metrics.pageNumber}
+                    pageMetrics={metrics}
+                    scale={scale}
+                    annotations={annotationStore.annotations.filter(
+                      (ann) => ann.documentId === documentId && ann.pageNumber === metrics.pageNumber,
+                    )}
+                    activeTool={annotationStore.activeTool}
+                    activeColor={annotationStore.activeColor}
+                    activeStampLabel={annotationStore.activeStampLabel}
+                    selectedAnnotationId={annotationStore.selectedAnnotationId}
+                    onSelectAnnotation={annotationStore.setSelectedAnnotationId}
+                    onCreateAnnotation={executeAddAnnotation}
+                  />
+                  {acroFormFields.length > 0 && activeTab?.id === documentId ? (
+                    <PdfFormOverlay
+                      pageNumber={metrics.pageNumber}
+                      pageMetrics={metrics}
+                      scale={scale}
+                      fields={acroFormFields}
+                      onCommitFieldValue={async (fieldName, value) => {
+                        if (!activeTab?.filePath || !window.pdfStudio?.forms) return;
+                        const res = await window.pdfStudio.forms.setField({
+                          documentId: activeTab.id,
+                          filePath: activeTab.filePath,
+                          fieldName,
+                          value,
+                        });
+                        if (res.ok) {
+                          setAcroFormFields(res.value);
+                          setToastMessage(`Updated form field "${fieldName}"`);
+                        } else {
+                          setToastMessage(res.error.message);
+                        }
+                      }}
+                    />
+                  ) : null}
+                </>
               )
             }
           />

@@ -19,6 +19,7 @@ import type {
   BatesNumberingInput,
   DecryptDocumentInput,
   EncryptDocumentInput,
+  InspectSecurityInput,
   RedactDocumentInput,
   SanitizeDocumentInput,
 } from '@shared/contracts';
@@ -105,20 +106,54 @@ function containsSensitiveTerm(text: string, terms: readonly string[]): boolean 
 }
 
 /**
- * Scrubs matched terms or coordinate-covered text operations inside a decoded PDF content stream.
+ * Scrubs matched terms, coordinate-covered text operations, and overlapping image Do calls
+ * inside a decoded PDF content stream without corrupting PDF operators.
  */
 function stripSensitiveOpsFromStream(
   content: string,
   terms: readonly string[],
   pageRegions: readonly IBoundingBox[],
-): { readonly updated: string; readonly modified: boolean } {
+): { readonly updated: string; readonly modified: boolean; readonly matchedRects: readonly IBoundingBox[] } {
   let modified = false;
   let currentX = 0;
   let currentY = 0;
+  let lastFontSize = 12;
+  let lastImageRect: IBoundingBox | null = null;
+  const matchedRects: IBoundingBox[] = [];
   const lineOutput: string[] = [];
 
   for (const rawLine of content.split(/\r?\n/)) {
     let line = rawLine;
+
+    const tfMatch = line.match(/\/\S+\s+([-+]?\d*\.?\d+)\s+Tf/);
+    if (tfMatch?.[1]) {
+      const parsedSize = Number.parseFloat(tfMatch[1]);
+      if (Number.isFinite(parsedSize) && parsedSize > 0) {
+        lastFontSize = parsedSize;
+      }
+    }
+
+    const cmMatch = line.match(
+      /([-+]?\d*\.?\d+)\s+[-+]?\d*\.?\d+\s+[-+]?\d*\.?\d+\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+([-+]?\d*\.?\d+)\s+cm/,
+    );
+    if (cmMatch?.[1] && cmMatch[2] && cmMatch[3] && cmMatch[4]) {
+      const sx = Math.abs(Number.parseFloat(cmMatch[1]));
+      const sy = Math.abs(Number.parseFloat(cmMatch[2]));
+      const tx = Number.parseFloat(cmMatch[3]);
+      const ty = Number.parseFloat(cmMatch[4]);
+      if (sx > 1 && sy > 1) {
+        lastImageRect = { x: tx, y: ty, width: sx, height: sy };
+      }
+    }
+
+    if (lastImageRect && /\bDo\b/.test(line)) {
+      const imgRect = lastImageRect;
+      if (pageRegions.some((r) => boxesOverlap(imgRect, r))) {
+        line = line.replace(/\/\S+\s+Do\b/g, '');
+        lastImageRect = null;
+        modified = true;
+      }
+    }
 
     // Approximate current text cursor from Tm / Td / TD operators
     const tmMatch = line.match(
@@ -144,8 +179,17 @@ function stripSensitiveOpsFromStream(
         const decoded = token.startsWith('(')
           ? unescapePdfLiteral(token.slice(1, -1))
           : Buffer.from(token.slice(1, -1).replace(/\s+/g, ''), 'hex').toString('latin1');
-        if (cursorInsideRedaction || containsSensitiveTerm(decoded, terms)) {
+        const termHit = containsSensitiveTerm(decoded, terms);
+        if (cursorInsideRedaction || termHit) {
           modified = true;
+          if (termHit && !cursorInsideRedaction && (currentX > 0 || currentY > 0)) {
+            matchedRects.push({
+              x: Math.max(0, currentX - 2),
+              y: Math.max(0, currentY - 3),
+              width: Math.max(24, decoded.length * lastFontSize * 0.55),
+              height: Math.max(12, lastFontSize * 1.25),
+            });
+          }
           return '() Tj';
         }
         return full;
@@ -155,8 +199,17 @@ function stripSensitiveOpsFromStream(
     // Handle "[...] TJ"
     line = line.replace(/\[((?:\\.|[^\]])*)\]\s*TJ/g, (full, body: string) => {
       const decoded = extractTextFromTjArray(body);
-      if (cursorInsideRedaction || containsSensitiveTerm(decoded, terms)) {
+      const termHit = containsSensitiveTerm(decoded, terms);
+      if (cursorInsideRedaction || termHit) {
         modified = true;
+        if (termHit && !cursorInsideRedaction && (currentX > 0 || currentY > 0)) {
+          matchedRects.push({
+            x: Math.max(0, currentX - 2),
+            y: Math.max(0, currentY - 3),
+            width: Math.max(24, decoded.length * lastFontSize * 0.55),
+            height: Math.max(12, lastFontSize * 1.25),
+          });
+        }
         return '[()] TJ';
       }
       return full;
@@ -167,18 +220,19 @@ function stripSensitiveOpsFromStream(
 
   let joined = lineOutput.join('\n');
 
-  // Final pass to wipe any remaining multi-op literal string occurrence for exact termsToStrip
-  for (const term of terms) {
-    if (!term) continue;
-    const escapedTerm = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const literalPattern = new RegExp(escapedTerm, 'gi');
-    if (literalPattern.test(joined)) {
-      joined = joined.replace(literalPattern, '');
-      modified = true;
-    }
+  // Safe pass: scrub terms only inside PDF literal strings "(...)" so PDF operators are never altered
+  if (terms.length > 0) {
+    joined = joined.replace(/\(((?:\\.|[^\\()])*)\)/g, (full, inner: string) => {
+      const decoded = unescapePdfLiteral(inner);
+      if (containsSensitiveTerm(decoded, terms)) {
+        modified = true;
+        return '()';
+      }
+      return full;
+    });
   }
 
-  return { updated: joined, modified };
+  return { updated: joined, modified, matchedRects };
 }
 
 /**
@@ -186,6 +240,29 @@ function stripSensitiveOpsFromStream(
  * metadata/JS/embedded/layer sanitization, and Bates numbering.
  */
 export class PdfSecurityService {
+  /**
+   * Inspects whether a PDF file is encrypted and reports the detected cipher algorithm.
+   */
+  public async inspectSecurity(
+    input: InspectSecurityInput,
+  ): Promise<Result<{ readonly encrypted: boolean; readonly algorithm?: string }, IAppError>> {
+    try {
+      const resolved = resolve(input.filePath);
+      const rawBytes = toUint8Array(await readFile(resolved));
+      const status = await isEncrypted(rawBytes);
+      return ok({
+        encrypted: status.encrypted,
+        ...(status.algorithm ? { algorithm: status.algorithm } : {}),
+      });
+    } catch (cause) {
+      return err({
+        code: 'SECURITY_INSPECT_FAILED',
+        message: cause instanceof Error ? cause.message : 'Failed to inspect PDF security.',
+        cause,
+      });
+    }
+  }
+
   /**
    * Encrypts a PDF file with user/owner passwords and permission flags.
    */
@@ -288,14 +365,15 @@ export class PdfSecurityService {
           .filter((r) => r.pageNumber === pageNum)
           .map((r) => r.bbox);
 
-        // 1. Strip text operators from page content streams
+        // 1. Strip text/image operators from page content streams
+        let matchedTermRects: readonly IBoundingBox[] = [];
         if (terms.length > 0 || pageRegions.length > 0) {
-          this.scrubPageContentStreams(doc, page, terms, pageRegions);
+          matchedTermRects = this.scrubPageContentStreams(doc, page, terms, pageRegions);
           this.scrubPageAnnotations(page, terms, pageRegions);
         }
 
-        // 2. Burn opaque black redaction rectangles onto the page
-        for (const region of pageRegions) {
+        // 2. Burn opaque black redaction rectangles onto explicit regions and matched term locations
+        for (const region of [...pageRegions, ...matchedTermRects]) {
           page.drawRectangle({
             x: region.x,
             y: region.y,
@@ -347,6 +425,17 @@ export class PdfSecurityService {
       if (input.removeJavaScript) {
         namesDict?.delete(PDFName.of('JavaScript'));
         this.stripJavaScriptActions(doc.catalog);
+        const acroForm = doc.catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict);
+        if (acroForm) {
+          acroForm.delete(PDFName.of('CO'));
+          const fields = acroForm.lookupMaybe(PDFName.of('Fields'), PDFArray);
+          if (fields) {
+            for (let i = 0; i < fields.size(); i += 1) {
+              const fieldDict = fields.lookupMaybe(i, PDFDict);
+              fieldDict?.delete(PDFName.of('AA'));
+            }
+          }
+        }
         for (const page of doc.getPages()) {
           page.node.delete(PDFName.of('AA'));
           this.stripPageAnnotationScripts(page);
@@ -431,10 +520,12 @@ export class PdfSecurityService {
     page: PDFPage,
     terms: readonly string[],
     pageRegions: readonly IBoundingBox[],
-  ): void {
+  ): readonly IBoundingBox[] {
     const rawContentsRef = page.node.get(PDFName.of('Contents'));
     const contents = page.node.lookup(PDFName.of('Contents'));
-    if (!contents) return;
+    if (!contents) return [];
+
+    const collectedRects: IBoundingBox[] = [];
 
     if (contents instanceof PDFArray) {
       const nextRefs: PDFRef[] = [];
@@ -444,7 +535,12 @@ export class PdfSecurityService {
         const stream = doc.context.lookup(item);
         if (stream instanceof PDFStream) {
           const text = decodeContentStreamBytes(stream);
-          const { updated, modified } = stripSensitiveOpsFromStream(text, terms, pageRegions);
+          const { updated, modified, matchedRects } = stripSensitiveOpsFromStream(
+            text,
+            terms,
+            pageRegions,
+          );
+          collectedRects.push(...matchedRects);
           if (modified) {
             const replacement = doc.context.flateStream(
               toUint8Array(Buffer.from(updated, 'latin1')),
@@ -459,12 +555,17 @@ export class PdfSecurityService {
       const arr = PDFArray.withContext(doc.context);
       for (const r of nextRefs) arr.push(r);
       page.node.set(PDFName.of('Contents'), arr);
-      return;
+      return collectedRects;
     }
 
     if (contents instanceof PDFStream) {
       const text = decodeContentStreamBytes(contents);
-      const { updated, modified } = stripSensitiveOpsFromStream(text, terms, pageRegions);
+      const { updated, modified, matchedRects } = stripSensitiveOpsFromStream(
+        text,
+        terms,
+        pageRegions,
+      );
+      collectedRects.push(...matchedRects);
       if (modified) {
         const replacement = doc.context.flateStream(toUint8Array(Buffer.from(updated, 'latin1')));
         page.node.set(PDFName.of('Contents'), doc.context.register(replacement));
@@ -473,6 +574,7 @@ export class PdfSecurityService {
         }
       }
     }
+    return collectedRects;
   }
 
   private scrubPageAnnotations(

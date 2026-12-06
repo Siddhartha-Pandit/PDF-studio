@@ -459,8 +459,21 @@ export class PdfSignatureService {
       targetPage.ref.objectNumber,
     );
 
+    const existingSigField = input.fieldName
+      ? doc
+          .getForm()
+          .getFields()
+          .find((f) => f.getName() === input.fieldName)
+      : undefined;
+    const existingWidget = existingSigField?.acroField.getWidgets()[0];
+    const existingWidgetRef = existingWidget
+      ? doc.context.getObjectRef(existingWidget.dict)
+      : undefined;
+    const existingRect = existingWidget?.getRectangle();
+
     const sigObjNum = maxObjNum + 1;
-    const widgetObjNum = maxObjNum + 2;
+    const widgetObjNum = existingWidgetRef ? existingWidgetRef.objectNumber : maxObjNum + 2;
+    const widgetGenNum = existingWidgetRef ? existingWidgetRef.generationNumber : 0;
     const appearanceObjNum = maxObjNum + 3;
 
     const existingAcroFormRef = doc.catalog.get(PDFName.of('AcroForm'));
@@ -468,8 +481,8 @@ export class PdfSignatureService {
     const reuseAcroFormRef = existingAcroFormRef instanceof PDFRef ? existingAcroFormRef : undefined;
     const acroFormObjNum = reuseAcroFormRef ? reuseAcroFormRef.objectNumber : maxObjNum + 4;
 
-    const rect = input.visualRect?.bbox ?? { x: 40, y: 40, width: 180, height: 48 };
-    const fieldName = `Signature_${Date.now()}`;
+    const rect = input.visualRect?.bbox ?? existingRect ?? { x: 40, y: 40, width: 180, height: 48 };
+    const fieldName = input.fieldName?.trim() || `Signature_${Date.now()}`;
 
     // Build visual appearance stream for the signature widget
     const apText = escapePdfLiteralString(`Signed by ${identity.commonName}`);
@@ -549,7 +562,7 @@ export class PdfSignatureService {
     ].join('\n');
 
     const widgetBody = [
-      `${widgetObjNum} 0 obj`,
+      `${widgetObjNum} ${widgetGenNum} obj`,
       `<< /Type /Annot /Subtype /Widget /FT /Sig /T (${escapePdfLiteralString(fieldName)}) /V ${sigObjNum} 0 R /P ${targetPage.ref.objectNumber} ${targetPage.ref.generationNumber} R /Rect [${rect.x} ${rect.y} ${rect.x + rect.width} ${rect.y + rect.height}] /F 4 /AP << /N ${appearanceObjNum} 0 R >> >>`,
       'endobj',
     ].join('\n');
@@ -568,13 +581,27 @@ export class PdfSignatureService {
 
     const objectsToWrite: Array<{ readonly objNum: number; readonly gen: number; readonly body: string }> = [
       { objNum: sigObjNum, gen: 0, body: sigLines },
-      { objNum: widgetObjNum, gen: 0, body: widgetBody },
+      { objNum: widgetObjNum, gen: widgetGenNum, body: widgetBody },
       { objNum: appearanceObjNum, gen: 0, body: apBody },
-      { objNum: targetPage.ref.objectNumber, gen: targetPage.ref.generationNumber, body: updatedPageBody },
-      { objNum: acroFormObjNum, gen: 0, body: acroFormBody },
-      ...(reuseAcroFormRef
+      ...(existingWidgetRef
         ? []
-        : [{ objNum: catalogRef.objectNumber, gen: catalogRef.generationNumber, body: catalogBody }]),
+        : [
+            {
+              objNum: targetPage.ref.objectNumber,
+              gen: targetPage.ref.generationNumber,
+              body: updatedPageBody,
+            },
+            { objNum: acroFormObjNum, gen: 0, body: acroFormBody },
+            ...(reuseAcroFormRef
+              ? []
+              : [
+                  {
+                    objNum: catalogRef.objectNumber,
+                    gen: catalogRef.generationNumber,
+                    body: catalogBody,
+                  },
+                ]),
+          ]),
     ];
 
     const bodyParts: string[] = [prefixSeparator];

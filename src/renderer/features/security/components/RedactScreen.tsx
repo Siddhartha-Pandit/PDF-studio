@@ -1,6 +1,6 @@
-import { EyeOff, Plus, Trash2 } from 'lucide-react';
+import { EyeOff, Plus, ScanSearch, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import type { IDocumentTab, IRedactionMark } from '@shared/domain';
+import type { IBoundingBox, IDocumentTab, IRedactionMark } from '@shared/domain';
 import {
   Badge,
   Button,
@@ -11,6 +11,7 @@ import {
   ToolWorkspace,
   type IStepItem,
 } from '@renderer/design-system';
+import { pdfjsEngine } from '@renderer/features/viewer';
 
 export interface IRedactScreenProps {
   readonly activeTab: IDocumentTab | null;
@@ -19,19 +20,27 @@ export interface IRedactScreenProps {
   readonly onBack: () => void;
 }
 
+interface ILocalRedactionMark extends IRedactionMark {
+  readonly bbox?: IBoundingBox;
+}
+
 export function RedactScreen({
   activeTab,
   isRealPdf,
   onOpenOutputFile,
   onBack,
 }: IRedactScreenProps): JSX.Element {
-  const [marks, setMarks] = useState<readonly IRedactionMark[]>([
+  const [marks, setMarks] = useState<readonly ILocalRedactionMark[]>([
     { id: 'r1', pageNumber: 1, text: '123-45-6789', reason: 'PII / SSN', status: 'marked' },
     { id: 'r2', pageNumber: 1, text: 'Account #9941-2201', reason: 'Financial', status: 'marked' },
   ]);
   const [termInput, setTermInput] = useState('');
   const [pageInput, setPageInput] = useState('1');
   const [reasonInput, setReasonInput] = useState('Confidential');
+  const [regionX, setRegionX] = useState('72');
+  const [regionY, setRegionY] = useState('680');
+  const [regionW, setRegionW] = useState('220');
+  const [regionH, setRegionH] = useState('24');
   const [stage, setStage] = useState<'mark' | 'review' | 'apply'>('mark');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -41,7 +50,7 @@ export function RedactScreen({
     {
       id: 'mark',
       label: '1. Mark for Redaction',
-      description: 'Add text strings or page regions to permanently purge',
+      description: 'Add text strings or exact page regions to permanently purge',
       status: stage === 'mark' ? 'active' : 'done',
     },
     {
@@ -58,20 +67,78 @@ export function RedactScreen({
     },
   ];
 
-  const handleAddMark = (): void => {
+  const handleAddMark = async (): Promise<void> => {
     const trimmed = termInput.trim();
     if (!trimmed) return;
+    const reason = reasonInput.trim() || 'Sensitive';
+    const fallbackPage = Math.max(1, Number.parseInt(pageInput, 10) || 1);
+
+    if (isRealPdf && activeTab && pdfjsEngine.hasSession(activeTab.id)) {
+      const lower = trimmed.toLowerCase();
+      const located: ILocalRedactionMark[] = [];
+      for (let p = 1; p <= activeTab.pageCount; p += 1) {
+        const spansRes = await pdfjsEngine.extractTextSpans(activeTab.id, p);
+        if (!spansRes.ok) continue;
+        for (const span of spansRes.value) {
+          if (span.text.toLowerCase().includes(lower)) {
+            located.push({
+              id: `r-${p}-${Math.round(span.bbox.x)}-${Math.round(span.bbox.y)}-${Date.now()}`,
+              pageNumber: p,
+              text: trimmed,
+              reason,
+              status: 'marked',
+              bbox: {
+                x: Math.max(0, span.bbox.x - 1),
+                y: Math.max(0, span.bbox.y - 2),
+                width: Math.max(16, span.bbox.width + 2),
+                height: Math.max(12, span.bbox.height + 4),
+              },
+            });
+          }
+        }
+      }
+      if (located.length > 0) {
+        setMarks((prev) => [...prev, ...located]);
+        setTermInput('');
+        setStage('mark');
+        setStatusMessage(`Located ${located.length} matching region(s) for "${trimmed}".`);
+        return;
+      }
+    }
+
     setMarks((prev) => [
       ...prev,
       {
         id: `r-${Date.now()}`,
-        pageNumber: Math.max(1, Number.parseInt(pageInput, 10) || 1),
+        pageNumber: fallbackPage,
         text: trimmed,
-        reason: reasonInput.trim() || 'Sensitive',
+        reason,
         status: 'marked',
       },
     ]);
     setTermInput('');
+    setStage('mark');
+  };
+
+  const handleAddRegion = (): void => {
+    const pageNum = Math.max(1, Number.parseInt(pageInput, 10) || 1);
+    const bbox: IBoundingBox = {
+      x: Math.max(0, Number.parseFloat(regionX) || 72),
+      y: Math.max(0, Number.parseFloat(regionY) || 680),
+      width: Math.max(10, Number.parseFloat(regionW) || 220),
+      height: Math.max(10, Number.parseFloat(regionH) || 24),
+    };
+    setMarks((prev) => [
+      ...prev,
+      {
+        id: `reg-${Date.now()}`,
+        pageNumber: pageNum,
+        text: '',
+        reason: reasonInput.trim() || 'Region Redaction',
+        status: 'marked',
+        bbox,
+      },
+    ]);
     setStage('mark');
   };
 
@@ -97,18 +164,23 @@ export function RedactScreen({
     const savePick = await window.pdfStudio.editing.pickSavePdf(`${baseName}-redacted.pdf`);
     if (!savePick.ok || !savePick.value) return;
 
+    const termsToStrip = Array.from(new Set(marks.map((m) => m.text.trim()).filter(Boolean)));
+    const regions = marks
+      .filter((m): m is ILocalRedactionMark & { readonly bbox: IBoundingBox } => Boolean(m.bbox))
+      .map((m) => ({
+        id: m.id,
+        pageNumber: m.pageNumber,
+        bbox: m.bbox,
+        reason: m.reason,
+      }));
+
     setBusy(true);
     setStatusMessage(null);
     const res = await window.pdfStudio.security.redactDocument({
       documentId: activeTab.id,
       filePath: activeTab.filePath,
-      termsToStrip: marks.map((m) => m.text),
-      regions: marks.map((m, idx) => ({
-        id: m.id,
-        pageNumber: m.pageNumber,
-        bbox: { x: 72, y: Math.max(60, 700 - idx * 36), width: 220, height: 18 },
-        reason: m.reason,
-      })),
+      termsToStrip,
+      regions,
       outputPath: savePick.value,
     });
     setBusy(false);
@@ -156,7 +228,7 @@ export function RedactScreen({
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <StepList steps={steps} />
         <div className="space-y-3 lg:col-span-2">
-          <Panel className="p-3" scrollable={false}>
+          <Panel className="space-y-2.5 p-3" scrollable={false}>
             <div className="flex flex-wrap items-center gap-2">
               <Input
                 size="sm"
@@ -182,8 +254,53 @@ export function RedactScreen({
                 value={reasonInput}
                 onChange={(e) => setReasonInput(e.target.value)}
               />
-              <Button size="sm" variant="secondary" leadingIcon={<Plus size={14} />} onClick={handleAddMark}>
+              <Button
+                size="sm"
+                variant="secondary"
+                leadingIcon={isRealPdf ? <ScanSearch size={14} /> : <Plus size={14} />}
+                onClick={() => void handleAddMark()}
+              >
                 Mark Text
+              </Button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 border-t border-default pt-2 text-xs text-muted">
+              <span>Region (pt):</span>
+              <Input
+                size="sm"
+                type="number"
+                className="w-16"
+                aria-label="Region X"
+                value={regionX}
+                onChange={(e) => setRegionX(e.target.value)}
+              />
+              <Input
+                size="sm"
+                type="number"
+                className="w-16"
+                aria-label="Region Y"
+                value={regionY}
+                onChange={(e) => setRegionY(e.target.value)}
+              />
+              <Input
+                size="sm"
+                type="number"
+                min={10}
+                className="w-16"
+                aria-label="Region width"
+                value={regionW}
+                onChange={(e) => setRegionW(e.target.value)}
+              />
+              <Input
+                size="sm"
+                type="number"
+                min={10}
+                className="w-16"
+                aria-label="Region height"
+                value={regionH}
+                onChange={(e) => setRegionH(e.target.value)}
+              />
+              <Button size="sm" variant="ghost" leadingIcon={<Plus size={13} />} onClick={handleAddRegion}>
+                Mark Region
               </Button>
             </div>
           </Panel>
@@ -194,9 +311,15 @@ export function RedactScreen({
               className="flex items-center justify-between rounded-control border border-default bg-surface px-3 py-2.5 text-sm"
             >
               <div>
-                <p className="font-mono font-medium text-primary">{mark.text}</p>
+                <p className="font-mono font-medium text-primary">
+                  {mark.text ||
+                    `Region (${Math.round(mark.bbox?.x ?? 0)}, ${Math.round(mark.bbox?.y ?? 0)})`}
+                </p>
                 <p className="text-xs text-muted">
                   Page {mark.pageNumber} • {mark.reason}
+                  {mark.bbox
+                    ? ` • [${Math.round(mark.bbox.x)}, ${Math.round(mark.bbox.y)}, ${Math.round(mark.bbox.width)}×${Math.round(mark.bbox.height)}]`
+                    : ' • Stream text match'}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -207,7 +330,7 @@ export function RedactScreen({
                   <Button
                     size="sm"
                     variant="ghost"
-                    aria-label={`Remove mark ${mark.text}`}
+                    aria-label={`Remove mark ${mark.text || mark.id}`}
                     onClick={() => handleRemoveMark(mark.id)}
                   >
                     <Trash2 size={13} />

@@ -1,4 +1,4 @@
-import { Check, FormInput, Layers, Plus } from 'lucide-react';
+import { Check, FormInput, Layers, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormFieldType, IAcroFormField, IDocumentTab } from '@shared/domain';
 import {
@@ -59,6 +59,10 @@ export function FormBuilderScreen({
   const [nextType, setNextType] = useState<FormFieldType>('text');
   const [newName, setNewName] = useState('');
   const [pageNumber, setPageNumber] = useState('1');
+  const [posX, setPosX] = useState('72');
+  const [posY, setPosY] = useState('680');
+  const [widthInput, setWidthInput] = useState('200');
+  const [heightInput, setHeightInput] = useState('24');
   const [required, setRequired] = useState(false);
   const [optionsCsv, setOptionsCsv] = useState('Option A, Option B, Option C');
   const [draftValues, setDraftValues] = useState<Record<string, string | boolean>>({});
@@ -103,6 +107,11 @@ export function FormBuilderScreen({
             .filter(Boolean)
         : undefined;
 
+    const targetX = Math.max(0, Number.parseFloat(posX) || 72);
+    const targetY = Math.max(0, Number.parseFloat(posY) || Math.max(72, 700 - fields.length * 42));
+    const targetW = Math.max(16, Number.parseFloat(widthInput) || (nextType === 'checkbox' ? 18 : 200));
+    const targetH = Math.max(16, Number.parseFloat(heightInput) || (nextType === 'signature' ? 44 : 24));
+
     if (!isRealPdf || !activeTab?.filePath || !window.pdfStudio?.forms) {
       setFields((prev) => [
         ...prev,
@@ -111,7 +120,7 @@ export function FormBuilderScreen({
           name: fieldName,
           type: nextType,
           pageNumber: targetPage,
-          bbox: { x: 72, y: Math.max(60, 700 - prev.length * 42), width: 180, height: 26 },
+          bbox: { x: targetX, y: targetY, width: targetW, height: targetH },
           required,
           value: nextType === 'checkbox' ? false : '',
           ...(parsedOptions ? { options: parsedOptions } : {}),
@@ -123,7 +132,6 @@ export function FormBuilderScreen({
 
     setBusy(true);
     setStatusMessage(null);
-    const yOffset = Math.max(72, 700 - fields.length * 42);
     const res = await window.pdfStudio.forms.addField({
       documentId: activeTab.id,
       filePath: activeTab.filePath,
@@ -131,10 +139,10 @@ export function FormBuilderScreen({
       type: nextType,
       pageNumber: targetPage,
       bbox: {
-        x: 72,
-        y: yOffset,
-        width: nextType === 'checkbox' ? 18 : 200,
-        height: nextType === 'signature' ? 44 : 24,
+        x: targetX,
+        y: targetY,
+        width: targetW,
+        height: targetH,
       },
       required,
       ...(parsedOptions ? { options: parsedOptions } : {}),
@@ -176,6 +184,32 @@ export function FormBuilderScreen({
     }
     setFields(res.value);
     setStatusMessage(`Saved value for "${field.name}".`);
+    if (onReloadFilePath) {
+      await onReloadFilePath(activeTab.filePath);
+    }
+  };
+
+  const handleDeleteField = async (field: IAcroFormField): Promise<void> => {
+    if (!isRealPdf || !activeTab?.filePath || !window.pdfStudio?.forms) {
+      setFields((prev) => prev.filter((f) => f.name !== field.name));
+      setStatusMessage(`Removed sample field "${field.name}".`);
+      return;
+    }
+
+    setBusy(true);
+    const res = await window.pdfStudio.forms.deleteField({
+      documentId: activeTab.id,
+      filePath: activeTab.filePath,
+      fieldName: field.name,
+    });
+    setBusy(false);
+
+    if (!res.ok) {
+      setStatusMessage(res.error.message);
+      return;
+    }
+    setFields(res.value);
+    setStatusMessage(`Deleted AcroForm field "${field.name}".`);
     if (onReloadFilePath) {
       await onReloadFilePath(activeTab.filePath);
     }
@@ -262,60 +296,74 @@ export function FormBuilderScreen({
                       </div>
                     </div>
 
-                    {field.type !== 'signature' ? (
-                      <div className="flex items-center gap-2">
-                        {field.type === 'checkbox' ? (
-                          <Checkbox
-                            aria-label={`Value for ${field.name}`}
-                            checked={Boolean(draftVal)}
-                            onCheckedChange={(c) =>
-                              setDraftValues((prev) => ({ ...prev, [field.name]: Boolean(c) }))
-                            }
-                          />
-                        ) : field.options && field.options.length > 0 ? (
-                          <Select
-                            value={String(draftVal || field.options[0] || '')}
-                            onValueChange={(v) =>
-                              setDraftValues((prev) => ({ ...prev, [field.name]: v }))
-                            }
-                          >
-                            <Select.Trigger size="sm" className="w-36" aria-label={field.name}>
-                              <Select.Value />
-                            </Select.Trigger>
-                            <Select.Content>
-                              {field.options.map((opt) => (
-                                <Select.Item key={opt} value={opt}>
-                                  {opt}
-                                </Select.Item>
-                              ))}
-                            </Select.Content>
-                          </Select>
-                        ) : (
-                          <Input
+                    <div className="flex items-center gap-2">
+                      {field.type !== 'signature' ? (
+                        <>
+                          {field.type === 'checkbox' ? (
+                            <Checkbox
+                              aria-label={`Value for ${field.name}`}
+                              checked={Boolean(draftVal)}
+                              onCheckedChange={(c) =>
+                                setDraftValues((prev) => ({ ...prev, [field.name]: Boolean(c) }))
+                              }
+                            />
+                          ) : field.options && field.options.length > 0 ? (
+                            <Select
+                              value={String(draftVal || field.options[0] || '')}
+                              onValueChange={(v) =>
+                                setDraftValues((prev) => ({ ...prev, [field.name]: v }))
+                              }
+                            >
+                              <Select.Trigger size="sm" className="w-36" aria-label={field.name}>
+                                <Select.Value />
+                              </Select.Trigger>
+                              <Select.Content>
+                                {field.options.map((opt) => (
+                                  <Select.Item key={opt} value={opt}>
+                                    {opt}
+                                  </Select.Item>
+                                ))}
+                              </Select.Content>
+                            </Select>
+                          ) : (
+                            <Input
+                              size="sm"
+                              className="w-40"
+                              aria-label={`Value for ${field.name}`}
+                              value={String(draftVal ?? '')}
+                              onChange={(e) =>
+                                setDraftValues((prev) => ({
+                                  ...prev,
+                                  [field.name]: e.target.value,
+                                }))
+                              }
+                            />
+                          )}
+                          <Button
                             size="sm"
-                            className="w-40"
-                            aria-label={`Value for ${field.name}`}
-                            value={String(draftVal ?? '')}
-                            onChange={(e) =>
-                              setDraftValues((prev) => ({ ...prev, [field.name]: e.target.value }))
-                            }
-                          />
-                        )}
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          leadingIcon={<Check size={13} />}
-                          disabled={busy}
-                          onClick={() => void handleSetFieldValue(field)}
-                        >
-                          Save
-                        </Button>
-                      </div>
-                    ) : (
-                      <Badge variant={field.value ? 'accent' : 'outline'}>
-                        {field.value ? 'Signed' : 'Unsigned'}
-                      </Badge>
-                    )}
+                            variant="secondary"
+                            leadingIcon={<Check size={13} />}
+                            disabled={busy}
+                            onClick={() => void handleSetFieldValue(field)}
+                          >
+                            Save
+                          </Button>
+                        </>
+                      ) : (
+                        <Badge variant={field.value ? 'accent' : 'outline'}>
+                          {field.value ? 'Signed' : 'Unsigned'}
+                        </Badge>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Delete field ${field.name}`}
+                        disabled={busy}
+                        onClick={() => void handleDeleteField(field)}
+                      >
+                        <Trash2 size={13} />
+                      </Button>
+                    </div>
                   </div>
                 );
               })
@@ -388,6 +436,54 @@ export function FormBuilderScreen({
                 }
               />
             ) : null}
+            <PropertyRow
+              label="X / Y (pt)"
+              control={
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    size="sm"
+                    type="number"
+                    className="w-16"
+                    aria-label="Field X coordinate"
+                    value={posX}
+                    onChange={(e) => setPosX(e.target.value)}
+                  />
+                  <Input
+                    size="sm"
+                    type="number"
+                    className="w-16"
+                    aria-label="Field Y coordinate"
+                    value={posY}
+                    onChange={(e) => setPosY(e.target.value)}
+                  />
+                </div>
+              }
+            />
+            <PropertyRow
+              label="W / H (pt)"
+              control={
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    size="sm"
+                    type="number"
+                    min={16}
+                    className="w-16"
+                    aria-label="Field width"
+                    value={widthInput}
+                    onChange={(e) => setWidthInput(e.target.value)}
+                  />
+                  <Input
+                    size="sm"
+                    type="number"
+                    min={16}
+                    className="w-16"
+                    aria-label="Field height"
+                    value={heightInput}
+                    onChange={(e) => setHeightInput(e.target.value)}
+                  />
+                </div>
+              }
+            />
             <PropertyRow
               label="Required"
               control={

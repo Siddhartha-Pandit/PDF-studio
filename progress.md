@@ -12,10 +12,10 @@
 ## 1. Current Status Overview
 
 ### Progress Summary (Done vs Pending)
-- **Overall Roadmap (13 milestones: Prompts 0–2 + Phases 1–10):** **8 Done (~62%)** | **5 Pending (~38%)**
-- **Implementation Phases (Phases 1–10):** **5 of 10 Done (50%)** | **5 of 10 Pending (50%)**
-- **Done:** Prompt 0 (Bootstrap & Design System), Prompt 1 (All UI Screens), Prompt 2 (Architecture & Contracts), Phase 1 (Viewer), Phase 2 (Read-Mode Annotations & Save), Phase 3 (ModeController & Shared Undo/Redo), Phase 4 (Edit Mode & Organize/Merge/Split/Extract), Phase 5 (OCR, Convert, Export, Compress, Web Capture Workers)
-- **Pending:** Phase 6 (Forms, Signatures & Security), Phase 7 (Review & Compare), Phase 8 (AI Pipeline), Phase 9 (Pro Tools), Phase 10 (Extras, SQLite & Shipping)
+- **Overall Roadmap (13 milestones: Prompts 0–2 + Phases 1–10):** **9 Done (~69%)** | **4 Pending (~31%)**
+- **Implementation Phases (Phases 1–10):** **6 of 10 Done (60%)** | **4 of 10 Pending (40%)**
+- **Done:** Prompt 0 (Bootstrap & Design System), Prompt 1 (All UI Screens), Prompt 2 (Architecture & Contracts), Phase 1 (Viewer), Phase 2 (Read-Mode Annotations & Save), Phase 3 (ModeController & Shared Undo/Redo), Phase 4 (Edit Mode & Organize/Merge/Split/Extract), Phase 5 (OCR, Convert, Export, Compress, Web Capture Workers), Phase 6 (Forms, Signatures & Security)
+- **Pending:** Phase 7 (Review & Compare), Phase 8 (AI Pipeline), Phase 9 (Pro Tools), Phase 10 (Extras, SQLite & Shipping)
 
 | Milestone | Scope | Status | Verification |
 |---|---|---|---|
@@ -27,7 +27,7 @@
 | **Phase 3** | `ModeController` wiring (`Edit` / `Ctrl+E`, `assertCanRunTool` mode guard, `Save / Save As / Discard / Cancel` unsaved-changes dialog, shared reactive `CommandStack` undo/redo) | **Done** | Tested (`modeController.test.ts`, `AppShell.test.tsx`) |
 | **Phase 4** | Real Edit mode (`PdfEditingService` via `pdf-lib`: text edit with font matching & reflow, insert image, `/Link` annotations, header/footer, watermark, background, crop, organize pages, merge, split, extract) | **Done** | Tested (`pdfEditingService.test.ts`, `editing.test.tsx`) |
 | **Phase 5** | `utilityProcess` workers (`ocrWorker.js`, `convertWorker.js`): Tesseract.js OCR + searchable text layer, convert DOCX/XLSX/MD/HTML/PNG/JPEG -> PDF, export PDF -> DOCX/XLSX/PPTX/HTML/PNG/MD, compress PDF, Electron `BrowserWindow.printToPDF` Web Capture; live progress + cancel | **Done** | Tested (`ocrService.test.ts`, `convertExportService.test.ts`) |
-| **Phase 6** | Forms, Fill & Sign, X.509 certificate signatures (incremental save), AES encryption, true redaction, sanitize, Bates numbering | **Pending** | UI screens scaffolded in `features/forms`, `features/signatures`, `features/security` |
+| **Phase 6** | Forms (`PdfFormService` + `PdfFormOverlay` in-viewer filling + `FormBuilderScreen`), Fill & Sign, X.509 certificate signatures (`PdfSignatureService` incremental save + existing field binding), AES-256/128-bit encryption & inspect, true content-stream/region redaction (`PdfSecurityService`), sanitize, Bates numbering | **Done** | Tested (`pdfFormService.test.ts`, `pdfSignatureService.test.ts`, `pdfSecurityService.test.ts`, `securityForms.test.tsx`) |
 | **Phase 7** | Review: comment threads, dynamic stamps, compare (text + pixel diff), optional Yjs collaboration | **Pending** | UI screen scaffolded in `features/compare` |
 | **Phase 8** | AI: extraction -> chunking -> local embeddings (`IEmbeddingStore`), Q&A with page + bbox citations, summaries, outlines, multi-doc chat, audio overview; Ollama / cloud `IAiProvider` | **Pending** | UI panel scaffolded in `features/ai` |
 | **Phase 9** | Pro tools: Action Wizard execution (`IActionStep`), accessibility checker + tagging + reading order, PDF/A-X-E preflight (`IPreflightValidator`), print production, calibrated measurement (`IMeasureTool`) | **Pending** | UI screens scaffolded in `features/automation`, `accessibility`, `preflight`, `print`, `measure` |
@@ -35,12 +35,12 @@
 
 ---
 
-## 2. Verified Baseline (As of Phase 5 Completion)
+## 2. Verified Baseline (As of Phase 6 Completion)
 
-All commands ran and exited with code `0` after the final Phase 5 edit:
+All commands ran and exited with code `0` after the final Phase 6 edit:
 - `npm run typecheck` (`tsc --noEmit`): **0 errors**
 - `npm run lint` (`eslint .`): **0 errors, 0 warnings**
-- `npm test` (`vitest run`): **15 test files, 46 tests passed**
+- `npm test` (`vitest run`): **19 test files, 62 tests passed**
 - `npm run build` (`electron-vite build`):
   - `out/main/index.js`
   - `out/main/workers/ocrWorker.js`
@@ -60,10 +60,13 @@ All commands ran and exited with code `0` after the final Phase 5 edit:
 - [services/pdfEditingService.ts](src/main/services/pdfEditingService.ts): Text edit + font match + reflow, image insert, `/Link`, watermark, header/footer, background, crop, organize, merge, split, extract.
 - [services/ocrService.ts](src/main/services/ocrService.ts): `TesseractOcrEngine` + `OcrJobService` (searchable invisible text layer).
 - [services/convertExportService.ts](src/main/services/convertExportService.ts): Office/image/MD/HTML conversion, DOCX/XLSX/PPTX/HTML/PNG/MD export, and PDF compression.
+- [services/pdfFormService.ts](src/main/services/pdfFormService.ts): AcroForm discovery, filling, field creation, deletion, and flattening via `pdf-lib`.
+- [services/pdfSignatureService.ts](src/main/services/pdfSignatureService.ts): Fill & Sign visual signatures + X.509 PKCS#7 detached certificate signing with true PDF incremental updates (`node-forge`) and SHA-256 verification.
+- [services/pdfSecurityService.ts](src/main/services/pdfSecurityService.ts): Security inspection, AES-256/128-bit encryption & decryption (`@pdfsmaller/pdf-encrypt` / `@pdfsmaller/pdf-decrypt`), true content-stream/region redaction, sanitization, and Bates numbering.
 - [services/webCaptureService.ts](src/main/services/webCaptureService.ts): Sandboxed hidden `BrowserWindow.printToPDF`.
 - [workers/workerManager.ts](src/main/workers/workerManager.ts): Supervises `utilityProcess.fork` workers (`ocr.worker.ts`, `convert.worker.ts`), streams `worker:progress`, handles `worker:cancel`.
 - [db/documentRepository.ts](src/main/db/documentRepository.ts): Atomic JSON `IDocumentRepository` (`userData/library.json`) — ready to swap for `better-sqlite3` in Phase 10.
-- [ipc/](src/main/ipc/): `theme.ipc.ts`, `app.ipc.ts`, `document.ipc.ts`, `annotation.ipc.ts`, `editing.ipc.ts`, `workers.ipc.ts`.
+- [ipc/](src/main/ipc/): `theme.ipc.ts`, `app.ipc.ts`, `document.ipc.ts`, `annotation.ipc.ts`, `editing.ipc.ts`, `forms.ipc.ts`, `security.ipc.ts`, `workers.ipc.ts`.
 
 ### Shared (`src/shared/`)
 - [domain/](src/shared/domain/): All 25 segregated interfaces (`IPageRenderer`, `ITextExtractor`, `IAnnotationReader`, `IAnnotationWriter`, `IContentEditor`, `IPageOrganizer`, `IOcrEngine`, `IConverter`, `IExporter`, `IFormEngine`, `ISigner`, `IEncryptor`, `IRedactor`, `ISanitizer`, `IComparer`, `IAiProvider`, `IEmbeddingStore`, `IPreflightValidator`, `IMeasureTool`, `IActionStep`, `IPlugin`, `ICommand`, `IModeController`, `IDocumentRepository`, `ISettingsStore`), `ModeController`, `CommandStack`, `ToolRegistry`, `ShortcutRegistry`, and `BaseRegistry` subclasses.
@@ -76,6 +79,7 @@ All commands ran and exited with code `0` after the final Phase 5 edit:
 - [features/annotations/](src/renderer/features/annotations/): `coordinateMapping.ts`, `PdfAnnotationOverlay.tsx`, `SelectionFloatingToolbar.tsx`, `AnnotationToolbar.tsx`, `AnnotationsSidebarPanel.tsx`, `CommentsPanel.tsx`, `AnnotationExportDialog.tsx`.
 - [features/editing/](src/renderer/features/editing/): `PdfEditOverlay.tsx`, `EditToolInspector.tsx`, `EditToolbar.tsx`, `PropertiesPanel.tsx`, `commands.ts`.
 - [features/convert/](src/renderer/features/convert/), [features/ocr/](src/renderer/features/ocr/), [features/organize/](src/renderer/features/organize/): Wired to real Main services & workers.
+- [features/forms/](src/renderer/features/forms/), [features/signatures/](src/renderer/features/signatures/), [features/security/](src/renderer/features/security/): `FormBuilderScreen`, `PdfFormOverlay`, `FillSignScreen`, `RequestSignaturesScreen`, `ProtectScreen`, and `RedactScreen` wired to real Main services & IPC.
 
 ---
 
@@ -90,7 +94,7 @@ All commands ran and exited with code `0` after the final Phase 5 edit:
    - New `utilityProcess` worker entries must be added to `build.rollupOptions.input` in [electron.vite.config.ts](electron.vite.config.ts).
 3. **`pdf-lib` in Vitest (`jsdom` realm)**:
    - Node `fs.readFile()` returns a `Buffer` whose `Uint8Array` prototype differs from `jsdom`'s `Uint8Array`. Always copy/wrap via `new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)` before passing bytes to `PDFDocument.load(...)` so both Electron Main and Vitest `jsdom` tests work.
-4. **How to Continue (Next Step = Phase 6)**:
-   - Read `PROMPTS.md` -> **Phase 6**: Forms (`IFormEngine`), Fill & Sign, X.509 certificate signatures (`ISigner` with incremental save), AES encryption (`IEncryptor`), true redaction (`IRedactor`), sanitize (`ISanitizer`), and Bates numbering.
-   - Note on non-AGPL engines (`docs/ARCHITECTURE.md` section 5): prefer MIT/Apache libraries (`pdf-lib`, `node-forge` / `@signpdf/signpdf`, `QPDF` or `PDFium` N-API/WASM) and keep all concrete engines strictly behind the interfaces in `src/shared/domain/` inside `src/main/services/` or `src/main/workers/`.
+4. **How to Continue (Next Step = Phase 7)**:
+   - Read `PROMPTS.md` -> **Phase 7**: Review: comment threads, dynamic stamps, compare (`IComparer`: text diff + pixel diff), and optional real-time review with Yjs.
+   - Note on non-AGPL engines (`docs/ARCHITECTURE.md` section 5): keep concrete comparison/collaboration engines strictly behind interfaces in `src/shared/domain/` inside `src/main/services/` or `src/main/workers/`.
    - Update this `progress.md` status table and baseline section after completing each phase!

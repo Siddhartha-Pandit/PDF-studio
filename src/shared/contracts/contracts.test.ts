@@ -1,12 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
   AiAskInputSchema,
+  BatesNumberingInputSchema,
   CreateAnnotationInputSchema,
+  DeleteFormFieldInputSchema,
   EncryptDocumentInputSchema,
   IPC_CHANNELS,
+  InspectSecurityInputSchema,
   RedactDocumentInputSchema,
   RunOcrInputSchema,
+  SanitizeDocumentInputSchema,
   SetThemeInputSchema,
+  SignDocumentInputSchema,
   createResultSchema,
 } from './index';
 import { z } from 'zod';
@@ -53,6 +58,42 @@ describe('IPC Contracts', () => {
         outputPath: 'redacted.pdf',
       }).success,
     ).toBe(true);
+
+    expect(
+      DeleteFormFieldInputSchema.safeParse({
+        documentId: 'doc-1',
+        filePath: 'sample.pdf',
+        fieldName: 'full_name',
+      }).success,
+    ).toBe(true);
+
+    expect(InspectSecurityInputSchema.safeParse({ filePath: 'sample.pdf' }).success).toBe(true);
+    expect(
+      SignDocumentInputSchema.safeParse({
+        documentId: 'doc-1',
+        filePath: 'sample.pdf',
+        reason: 'Approval',
+        fieldName: 'client_sig',
+      }).success,
+    ).toBe(true);
+    expect(
+      SanitizeDocumentInputSchema.safeParse({
+        documentId: 'doc-1',
+        filePath: 'sample.pdf',
+        removeMetadata: true,
+        removeJavaScript: true,
+        removeEmbeddedFiles: true,
+        removeHiddenLayers: true,
+        outputPath: 'clean.pdf',
+      }).success,
+    ).toBe(true);
+    expect(
+      BatesNumberingInputSchema.parse({
+        documentId: 'doc-1',
+        filePath: 'sample.pdf',
+        outputPath: 'bates.pdf',
+      }).digits,
+    ).toBe(6);
 
     expect(
       AiAskInputSchema.parse({

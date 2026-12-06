@@ -5,6 +5,7 @@ import {
   DecryptDocumentInputSchema,
   EncryptDocumentInputSchema,
   IPC_CHANNELS,
+  InspectSecurityInputSchema,
   ListSignaturesInputSchema,
   RedactDocumentInputSchema,
   SanitizeDocumentInputSchema,
@@ -28,6 +29,12 @@ export interface ISecurityIpcDeps {
 }
 
 export function registerSecurityIpc(deps: ISecurityIpcDeps): () => void {
+  ipcMain.handle(IPC_CHANNELS.SECURITY_INSPECT, async (_event, raw: unknown) => {
+    const parsed = InspectSecurityInputSchema.safeParse(raw);
+    if (!parsed.success) return invalidPayload(parsed.error.flatten());
+    return await deps.securityService.inspectSecurity(parsed.data);
+  });
+
   ipcMain.handle(IPC_CHANNELS.SECURITY_LIST_SIGNATURES, async (_event, raw: unknown) => {
     const parsed = ListSignaturesInputSchema.safeParse(raw);
     if (!parsed.success) return invalidPayload(parsed.error.flatten());
@@ -96,6 +103,7 @@ export function registerSecurityIpc(deps: ISecurityIpcDeps): () => void {
   });
 
   return () => {
+    ipcMain.removeHandler(IPC_CHANNELS.SECURITY_INSPECT);
     ipcMain.removeHandler(IPC_CHANNELS.SECURITY_LIST_SIGNATURES);
     ipcMain.removeHandler(IPC_CHANNELS.SECURITY_VISUAL_SIGN);
     ipcMain.removeHandler(IPC_CHANNELS.SECURITY_SIGN);

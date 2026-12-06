@@ -104,6 +104,16 @@ describe('PdfFormService', () => {
       expect(afterSet.value.find((f) => f.name === 'accept_terms')?.value).toBe(true);
     }
 
+    const delRes = await service.deleteField({
+      documentId: 'doc-1',
+      filePath: pdfPath,
+      fieldName: 'country',
+    });
+    expect(delRes.ok).toBe(true);
+    if (delRes.ok) {
+      expect(delRes.value.some((f) => f.name === 'country')).toBe(false);
+    }
+
     const flatRes = await service.flattenForm({ documentId: 'doc-1', filePath: pdfPath });
     expect(flatRes.ok).toBe(true);
 

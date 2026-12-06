@@ -43,7 +43,13 @@ describe('PdfSecurityService', () => {
     await rm(tempDir, { recursive: true, force: true });
   });
 
-  it('encrypts with AES-256, blocks bad passwords on decrypt, and unlocks with valid password', async () => {
+  it('encrypts with AES-256, inspects status, blocks bad passwords on decrypt, and unlocks with valid password', async () => {
+    const initialInspect = await service.inspectSecurity({ filePath: pdfPath });
+    expect(initialInspect.ok).toBe(true);
+    if (initialInspect.ok) {
+      expect(initialInspect.value.encrypted).toBe(false);
+    }
+
     const encryptedPath = join(tempDir, 'locked.pdf');
     const encRes = await service.encryptDocument({
       documentId: 'doc-1',
@@ -57,6 +63,13 @@ describe('PdfSecurityService', () => {
       outputPath: encryptedPath,
     });
     expect(encRes.ok).toBe(true);
+
+    const encInspect = await service.inspectSecurity({ filePath: encryptedPath });
+    expect(encInspect.ok).toBe(true);
+    if (encInspect.ok) {
+      expect(encInspect.value.encrypted).toBe(true);
+      expect(encInspect.value.algorithm).toBe('AES-256');
+    }
 
     const encState = await isEncrypted(toUint8(await readFile(encryptedPath)));
     expect(encState.encrypted).toBe(true);
@@ -157,5 +170,19 @@ describe('PdfSecurityService', () => {
 
     const batesDoc = await PDFDocument.load(toUint8(await readFile(batesPath)));
     expect(batesDoc.getPageCount()).toBe(2);
+  });
+
+  it('does not corrupt PDF content-stream operators when redacting short terms like "re"', async () => {
+    const safePath = join(tempDir, 'safe-redacted.pdf');
+    const res = await service.redactDocument({
+      documentId: 'doc-1',
+      filePath: pdfPath,
+      termsToStrip: ['re'],
+      regions: [],
+      outputPath: safePath,
+    });
+    expect(res.ok).toBe(true);
+    const loaded = await PDFDocument.load(toUint8(await readFile(safePath)));
+    expect(loaded.getPageCount()).toBe(2);
   });
 });

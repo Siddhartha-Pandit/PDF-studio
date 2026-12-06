@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron';
 import {
   AddFormFieldInputSchema,
+  DeleteFormFieldInputSchema,
   FlattenFormInputSchema,
   IPC_CHANNELS,
   ListFormFieldsInputSchema,
@@ -36,6 +37,12 @@ export function registerFormsIpc(formService: PdfFormService): () => void {
     return await formService.addField(parsed.data);
   });
 
+  ipcMain.handle(IPC_CHANNELS.FORMS_DELETE_FIELD, async (_event, raw: unknown) => {
+    const parsed = DeleteFormFieldInputSchema.safeParse(raw);
+    if (!parsed.success) return invalidPayload(parsed.error.flatten());
+    return await formService.deleteField(parsed.data);
+  });
+
   ipcMain.handle(IPC_CHANNELS.FORMS_FLATTEN, async (_event, raw: unknown) => {
     const parsed = FlattenFormInputSchema.safeParse(raw);
     if (!parsed.success) return invalidPayload(parsed.error.flatten());
@@ -46,6 +53,7 @@ export function registerFormsIpc(formService: PdfFormService): () => void {
     ipcMain.removeHandler(IPC_CHANNELS.FORMS_LIST);
     ipcMain.removeHandler(IPC_CHANNELS.FORMS_SET_FIELD);
     ipcMain.removeHandler(IPC_CHANNELS.FORMS_ADD_FIELD);
+    ipcMain.removeHandler(IPC_CHANNELS.FORMS_DELETE_FIELD);
     ipcMain.removeHandler(IPC_CHANNELS.FORMS_FLATTEN);
   };
 }

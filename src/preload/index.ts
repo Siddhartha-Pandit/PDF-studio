@@ -147,9 +147,11 @@ const pdfStudioApi: IPdfStudioApi = {
     list: (input) => ipcRenderer.invoke(IPC_CHANNELS.FORMS_LIST, input),
     setField: (input) => ipcRenderer.invoke(IPC_CHANNELS.FORMS_SET_FIELD, input),
     addField: (input) => ipcRenderer.invoke(IPC_CHANNELS.FORMS_ADD_FIELD, input),
+    deleteField: (input) => ipcRenderer.invoke(IPC_CHANNELS.FORMS_DELETE_FIELD, input),
     flatten: (input) => ipcRenderer.invoke(IPC_CHANNELS.FORMS_FLATTEN, input),
   },
   security: {
+    inspectSecurity: (input) => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_INSPECT, input),
     listSignatures: (input) => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_LIST_SIGNATURES, input),
     applyVisualSignature: (input) => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_VISUAL_SIGN, input),
     signDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.SECURITY_SIGN, input),

@@ -1,12 +1,13 @@
 import { Eraser, FileKey2, PenTool, ShieldCheck } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { IDocumentTab, ISignatureRecord } from '@shared/domain';
+import type { IAcroFormField, IDocumentTab, ISignatureRecord } from '@shared/domain';
 import {
   Badge,
   Button,
   Input,
   Panel,
   PropertyRow,
+  Select,
   ToolWorkspace,
 } from '@renderer/design-system';
 
@@ -28,6 +29,12 @@ export function FillSignScreen({
   const [hasDrawing, setHasDrawing] = useState(false);
   const [typedSignature, setTypedSignature] = useState('Alex Rivera');
   const [pageNumber, setPageNumber] = useState(String(activeTab?.currentPage ?? 1));
+  const [posX, setPosX] = useState('72');
+  const [posY, setPosY] = useState('72');
+  const [sigWidth, setSigWidth] = useState('180');
+  const [sigHeight, setSigHeight] = useState('64');
+  const [targetFieldName, setTargetFieldName] = useState('__new__');
+  const [unsignedFields, setUnsignedFields] = useState<readonly IAcroFormField[]>([]);
   const [reason, setReason] = useState('Approved and reviewed');
   const [location, setLocation] = useState('Local Workstation');
   const [pfxPath, setPfxPath] = useState<string>('');
@@ -40,6 +47,7 @@ export function FillSignScreen({
     const filePath = activeTab?.filePath;
     if (!isRealPdf || !activeTab || !filePath || !window.pdfStudio?.security) {
       setSignatures([]);
+      setUnsignedFields([]);
       return;
     }
     const res = await window.pdfStudio.security.listSignatures({
@@ -48,6 +56,17 @@ export function FillSignScreen({
     });
     if (res.ok) {
       setSignatures(res.value);
+    }
+    if (window.pdfStudio?.forms) {
+      const formRes = await window.pdfStudio.forms.list({
+        documentId: activeTab.id,
+        filePath,
+      });
+      if (formRes.ok) {
+        setUnsignedFields(
+          formRes.value.filter((f) => f.type === 'signature' && !f.value),
+        );
+      }
     }
   }, [activeTab, isRealPdf]);
 
@@ -93,6 +112,13 @@ export function FillSignScreen({
     setStatusMessage(null);
   };
 
+  const getPlacementRect = (): { x: number; y: number; width: number; height: number } => ({
+    x: Math.max(0, Number.parseFloat(posX) || 72),
+    y: Math.max(0, Number.parseFloat(posY) || 72),
+    width: Math.max(40, Number.parseFloat(sigWidth) || 180),
+    height: Math.max(24, Number.parseFloat(sigHeight) || 64),
+  });
+
   const handleApplyVisual = async (): Promise<void> => {
     const targetPage = Math.max(1, Number.parseInt(pageNumber, 10) || 1);
     if (!isRealPdf || !activeTab?.filePath || !window.pdfStudio?.security) {
@@ -107,7 +133,7 @@ export function FillSignScreen({
       documentId: activeTab.id,
       filePath: activeTab.filePath,
       pageNumber: targetPage,
-      bbox: { x: 72, y: 72, width: 180, height: 64 },
+      bbox: getPlacementRect(),
       ...(pngDataUrl ? { pngDataUrl } : { typedText: typedSignature }),
     });
     setBusy(false);
@@ -138,6 +164,13 @@ export function FillSignScreen({
       return;
     }
 
+    const selectedField =
+      targetFieldName !== '__new__'
+        ? unsignedFields.find((f) => f.name === targetFieldName)
+        : undefined;
+    const rect = selectedField?.bbox ?? getPlacementRect();
+    const resolvedPage = selectedField?.pageNumber ?? targetPage;
+
     setBusy(true);
     setStatusMessage(null);
     const res = await window.pdfStudio.security.signDocument({
@@ -148,9 +181,15 @@ export function FillSignScreen({
       reason: reason.trim() || 'Approved',
       ...(location.trim() ? { location: location.trim() } : {}),
       commonName: typedSignature.trim() || 'PDF Studio Signer',
+      ...(selectedField ? { fieldName: selectedField.name } : {}),
       visualRect: {
-        pageNumber: targetPage,
-        bbox: { x: 72, y: Math.max(36, 40 + signatures.length * 56), width: 200, height: 48 },
+        pageNumber: resolvedPage,
+        bbox: {
+          x: rect.x,
+          y: selectedField ? rect.y : Math.max(36, rect.y + signatures.length * 56),
+          width: rect.width,
+          height: rect.height,
+        },
       },
     });
     setBusy(false);
@@ -246,6 +285,74 @@ export function FillSignScreen({
                 />
               }
             />
+            <PropertyRow
+              label="X / Y (pt)"
+              control={
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    size="sm"
+                    type="number"
+                    className="w-20"
+                    aria-label="Signature X coordinate"
+                    value={posX}
+                    onChange={(e) => setPosX(e.target.value)}
+                  />
+                  <Input
+                    size="sm"
+                    type="number"
+                    className="w-20"
+                    aria-label="Signature Y coordinate"
+                    value={posY}
+                    onChange={(e) => setPosY(e.target.value)}
+                  />
+                </div>
+              }
+            />
+            <PropertyRow
+              label="Size (W x H pt)"
+              control={
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    size="sm"
+                    type="number"
+                    min={40}
+                    className="w-20"
+                    aria-label="Signature width"
+                    value={sigWidth}
+                    onChange={(e) => setSigWidth(e.target.value)}
+                  />
+                  <Input
+                    size="sm"
+                    type="number"
+                    min={24}
+                    className="w-20"
+                    aria-label="Signature height"
+                    value={sigHeight}
+                    onChange={(e) => setSigHeight(e.target.value)}
+                  />
+                </div>
+              }
+            />
+            {unsignedFields.length > 0 ? (
+              <PropertyRow
+                label="Signature Field"
+                control={
+                  <Select value={targetFieldName} onValueChange={setTargetFieldName}>
+                    <Select.Trigger size="sm" className="w-48" aria-label="Target signature field">
+                      <Select.Value />
+                    </Select.Trigger>
+                    <Select.Content>
+                      <Select.Item value="__new__">Create new signature field</Select.Item>
+                      {unsignedFields.map((f) => (
+                        <Select.Item key={f.name} value={f.name}>
+                          {f.name} (p.{f.pageNumber})
+                        </Select.Item>
+                      ))}
+                    </Select.Content>
+                  </Select>
+                }
+              />
+            ) : null}
           </div>
         </Panel>
 

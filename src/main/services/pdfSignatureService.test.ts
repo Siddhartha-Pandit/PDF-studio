@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import forge from 'node-forge';
 import { PDFDocument } from 'pdf-lib';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PdfFormService } from './pdfFormService';
 import { PdfSignatureService } from './pdfSignatureService';
 
 function createTestPfx(commonName: string, passphrase: string): Buffer {
@@ -122,6 +123,38 @@ describe('PdfSignatureService', () => {
     expect(tamperedCheck.ok).toBe(true);
     if (tamperedCheck.ok) {
       expect(tamperedCheck.value.every((s) => s.valid === false)).toBe(true);
+    }
+  });
+
+  it('signs an existing unsigned AcroForm signature field incrementally by fieldName', async () => {
+    const formService = new PdfFormService();
+    const added = await formService.addField({
+      documentId: 'doc-1',
+      filePath: pdfPath,
+      name: 'client_sig',
+      type: 'signature',
+      pageNumber: 1,
+      bbox: { x: 72, y: 120, width: 180, height: 48 },
+      required: true,
+    });
+    expect(added.ok).toBe(true);
+
+    const signed = await service.signDocument({
+      documentId: 'doc-1',
+      filePath: pdfPath,
+      pfxPath,
+      passphrase: 'secret-pass',
+      reason: 'Field Signature',
+      fieldName: 'client_sig',
+    });
+    expect(signed.ok).toBe(true);
+    if (!signed.ok) return;
+    expect(signed.value.signature.valid).toBe(true);
+
+    const fields = await formService.listFields({ documentId: 'doc-1', filePath: pdfPath });
+    expect(fields.ok).toBe(true);
+    if (fields.ok) {
+      expect(fields.value.find((f) => f.name === 'client_sig')?.value).toBe('Signed');
     }
   });
 });

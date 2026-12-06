@@ -1,5 +1,5 @@
 import { Hash, Lock, ShieldAlert, Unlock } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { IDocumentTab } from '@shared/domain';
 import {
   Badge,
@@ -54,6 +54,27 @@ export function ProtectScreen({
 
   const [busy, setBusy] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [encryptionStatus, setEncryptionStatus] = useState<{
+    readonly encrypted: boolean;
+    readonly algorithm?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    const filePath = activeTab?.filePath;
+    if (!isRealPdf || !filePath || !window.pdfStudio?.security?.inspectSecurity) {
+      setEncryptionStatus(null);
+      return;
+    }
+    let cancelled = false;
+    void window.pdfStudio.security.inspectSecurity({ filePath }).then((res) => {
+      if (!cancelled && res.ok) {
+        setEncryptionStatus(res.value);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab?.filePath, isRealPdf]);
 
   const pickSavePath = async (suffix: string): Promise<string | null> => {
     if (!activeTab || !window.pdfStudio?.editing) return null;
@@ -203,15 +224,24 @@ export function ProtectScreen({
                 title="Password & Permissions"
                 subtitle="ISO 32000 AES-256 or legacy 128-bit RC4 protection"
                 actions={
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    leadingIcon={<Lock size={14} />}
-                    disabled={busy}
-                    onClick={() => void handleEncrypt()}
-                  >
-                    Encrypt & Save As
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    {encryptionStatus ? (
+                      <Badge variant={encryptionStatus.encrypted ? 'accent' : 'outline'}>
+                        {encryptionStatus.encrypted
+                          ? `Encrypted (${encryptionStatus.algorithm ?? 'PDF'})`
+                          : 'Unencrypted'}
+                      </Badge>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      leadingIcon={<Lock size={14} />}
+                      disabled={busy}
+                      onClick={() => void handleEncrypt()}
+                    >
+                      Encrypt & Save As
+                    </Button>
+                  </div>
                 }
               />
               <div className="space-y-3">
