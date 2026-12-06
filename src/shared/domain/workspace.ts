@@ -24,6 +24,7 @@ export type AppScreenId =
   | 'flashcards'
   | 'versions'
   | 'plugins'
+  | 'scholar'
   | 'settings';
 
 export type LeftSidebarSection =
@@ -71,6 +72,8 @@ export interface IVersionEntry {
   readonly timestamp: string;
   readonly summary: string;
   readonly current?: boolean;
+  readonly snapshotPath?: string;
+  readonly sha256?: string;
 }
 
 export interface IPluginManifest {

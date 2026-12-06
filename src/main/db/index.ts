@@ -1,4 +1,3 @@
-/**
- * SQLite schema, migrations, and repositories will live here in Phase 1+.
- */
-export const DB_SCHEMA_VERSION = 0;
+export { FileDocumentRepository } from './documentRepository';
+export { SQLITE_SCHEMA_VERSION, SqliteDocumentRepository } from './sqliteRepository';
+export const DB_SCHEMA_VERSION = 1;

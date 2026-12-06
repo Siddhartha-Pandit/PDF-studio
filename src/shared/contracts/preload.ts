@@ -5,8 +5,12 @@ import type {
   IAppError,
   ICompareReport,
   IDocumentRecord,
+  IFlashcardItem,
+  ILookupResult,
+  IPluginManifest,
   IPreflightReport,
   ISignatureRecord,
+  IVersionEntry,
   Result,
   ThemePreference,
 } from '@shared/domain';
@@ -59,10 +63,17 @@ import type {
   AiIndexInput,
   AiIndexResultPayload,
   CompareDocumentsInput,
+  CreateVersionSnapshotInput,
+  ExportCitationInput,
+  LookupTermInput,
+  MathOcrInput,
   PreflightInput,
   PrintExportPressInput,
   PrintInspectInput,
+  RestoreVersionSnapshotInput,
   RunAutomationInput,
+  SaveFlashcardsInput,
+  TableToCsvInput,
 } from './proAi.contract';
 import type { ThemeStatePayload } from './theme.contract';
 
@@ -236,6 +247,43 @@ export interface IPdfStudioApi {
             readonly ok: boolean;
             readonly message: string;
           }[];
+        },
+        IAppError
+      >
+    >;
+  };
+  readonly extras: {
+    lookup(input: LookupTermInput): Promise<Result<ILookupResult, IAppError>>;
+    exportCitation(input: ExportCitationInput): Promise<Result<string, IAppError>>;
+    extractTableToCsv(input: TableToCsvInput): Promise<Result<string, IAppError>>;
+    mathOcrToLatex(input: MathOcrInput): Promise<Result<string, IAppError>>;
+    listFlashcards(documentId: string): Promise<Result<readonly IFlashcardItem[], IAppError>>;
+    saveFlashcards(input: SaveFlashcardsInput): Promise<Result<readonly IFlashcardItem[], IAppError>>;
+    listVersions(documentId: string): Promise<Result<readonly IVersionEntry[], IAppError>>;
+    createVersionSnapshot(input: CreateVersionSnapshotInput): Promise<Result<IVersionEntry, IAppError>>;
+    restoreVersionSnapshot(input: RestoreVersionSnapshotInput): Promise<Result<string, IAppError>>;
+    listPlugins(): Promise<Result<readonly IPluginManifest[], IAppError>>;
+    togglePlugin(pluginId: string, enabled: boolean): Promise<Result<readonly IPluginManifest[], IAppError>>;
+    checkUpdates(feedUrl?: string): Promise<
+      Result<
+        {
+          readonly currentVersion: string;
+          readonly status: 'up-to-date' | 'update-available' | 'dev-mode';
+          readonly latestVersion: string;
+          readonly message: string;
+        },
+        IAppError
+      >
+    >;
+    getDiagnostics(): Promise<
+      Result<
+        {
+          readonly appVersion: string;
+          readonly electronVersion: string;
+          readonly platform: string;
+          readonly dbEngine: 'sqlite';
+          readonly crashLogCount: number;
+          readonly crashesDir: string;
         },
         IAppError
       >

@@ -179,6 +179,26 @@ const pdfStudioApi: IPdfStudioApi = {
     exportPressPdf: (input) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_EXPORT_PRESS, input),
     runAutomation: (input) => ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_RUN, input),
   },
+  extras: {
+    lookup: (input) => ipcRenderer.invoke(IPC_CHANNELS.EXTRAS_LOOKUP, input),
+    exportCitation: (input) => ipcRenderer.invoke(IPC_CHANNELS.EXTRAS_EXPORT_CITATION, input),
+    extractTableToCsv: (input) => ipcRenderer.invoke(IPC_CHANNELS.EXTRAS_TABLE_TO_CSV, input),
+    mathOcrToLatex: (input) => ipcRenderer.invoke(IPC_CHANNELS.EXTRAS_MATH_OCR, input),
+    listFlashcards: (documentId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.EXTRAS_LIST_FLASHCARDS, { documentId }),
+    saveFlashcards: (input) => ipcRenderer.invoke(IPC_CHANNELS.EXTRAS_SAVE_FLASHCARDS, input),
+    listVersions: (documentId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_LIST_VERSIONS, { documentId }),
+    createVersionSnapshot: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_CREATE_VERSION, input),
+    restoreVersionSnapshot: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.LIBRARY_RESTORE_VERSION, input),
+    listPlugins: () => ipcRenderer.invoke(IPC_CHANNELS.PLUGINS_LIST),
+    togglePlugin: (pluginId, enabled) =>
+      ipcRenderer.invoke(IPC_CHANNELS.PLUGINS_TOGGLE, { pluginId, enabled }),
+    checkUpdates: (feedUrl) => ipcRenderer.invoke(IPC_CHANNELS.APP_CHECK_UPDATES, { feedUrl }),
+    getDiagnostics: () => ipcRenderer.invoke(IPC_CHANNELS.APP_GET_DIAGNOSTICS),
+  },
 };
 
 contextBridge.exposeInMainWorld('pdfStudio', pdfStudioApi);
