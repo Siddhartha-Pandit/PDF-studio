@@ -138,16 +138,19 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `PdfFormService` (`src/main/services/pdfFormService.ts`) + `forms.ipc.ts`: AcroForm field discovery, filling, creation (`text`, `checkbox`, `radio`, `dropdown`, `date`, `signature`), deletion (`deleteField`), and flattening via `pdf-lib`.
 - `PdfSignatureService` (`src/main/services/pdfSignatureService.ts`) + `security.ipc.ts`: Visual signature placement (`applyVisualSignature`), X.509 PKCS#7 detached certificate signing with true PDF incremental updates (`signDocument`, supporting new or existing `fieldName`), PFX/P12 loading via `node-forge`, and signature hash verification (`listSignatures`).
 - `PdfSecurityService` (`src/main/services/pdfSecurityService.ts`) + `security.ipc.ts`: Security inspection (`inspectSecurity`), AES-256 & 128-bit encryption/decryption (`@pdfsmaller/pdf-encrypt`, `@pdfsmaller/pdf-decrypt`), true content-stream/image redaction (`redactDocument`), metadata/JavaScript/AcroForm-action/embedded-file/OCG sanitization (`sanitizeDocument`), and Bates numbering (`applyBatesNumbering`).
+- `PdfPreflightService` (`src/main/services/pdfPreflightService.ts`) + `pro.ipc.ts`: `IPreflightValidator` compliance validation & auto-fix for `pdfa-2b`, `pdfx-4`, `pdfe-1`, `pdfua-1` (XMP metadata, OutputIntents, TrimBox/BleedBox, MarkInfo/Lang, JS stripping).
+- `PdfProToolsService` (`src/main/services/pdfProToolsService.ts`) + `pro.ipc.ts`: PDF/UA accessibility audit & tagging (`auditAccessibility`, `fixAccessibility` with `/StructTreeRoot`, `/Alt`, `/Lang`, reading order) and print production box/colorspace inspection & press-ready export (`inspectPrint`, `exportPressPdf` with bleed/crop marks/overprint).
+- `ActionWizardService` (`src/main/services/actionWizardService.ts`) + `pro.ipc.ts`: Built-in `IActionStep` handlers registered in `ActionStepRegistry` (`convert.ocr`, `pro.preflight`, `convert.optimize`, `protect.sanitize`, `protect.bates`, `edit.watermark`, `pro.accessibility`, `forms.flatten`) with sequential batch execution (`automation:runAction`).
 - `AiPipelineService` (`src/main/services/aiPipelineService.ts`) + `LocalEmbeddingStore` (`src/main/services/localEmbeddingStore.ts`) + `aiProviders.ts` + `ai.ipc.ts`: PDF text+bbox chunking (~350 tokens with overlap), local vector persistence (`IEmbeddingStore`), Ollama & cloud (`OpenAI` / `Anthropic` / `Gemini`) `IAiProvider` adapters via `AiProviderRegistry`, grounded fallback RAG, summaries, outlines, multi-doc chat, and audio overview scripts (`ai:indexDocument`, `ai:ask`).
 - `PdfCompareService` (`src/main/services/pdfCompareService.ts`) + `compare.ipc.ts`: `IComparer` real per-page PDF.js text extraction + LCS line diffing + SHA-256 content-stream structural comparison (`compare:run`, `compare:pickPdf`).
 - `pdfFileHelpers.ts` (`src/main/utils/pdfFileHelpers.ts`): `toUint8Array`, `atomicWriteBytes`, `parsePageRange`, `decodePdfString`, `readNumberArray`.
 - `ocr` (`src/renderer/features/ocr/index.ts`): `OcrScreen`
 - `convert` (`src/renderer/features/convert/index.ts`): `ConvertToPdfScreen`, `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`, `renderTabPagesToPng`
-- `automation` (`src/renderer/features/automation/index.ts`): `ActionWizardScreen`
-- `accessibility` (`src/renderer/features/accessibility/index.ts`): `AccessibilityScreen`
-- `preflight` (`src/renderer/features/preflight/index.ts`): `PreflightScreen`
-- `print` (`src/renderer/features/print/index.ts`): `PrintProductionScreen`
-- `measure` (`src/renderer/features/measure/index.ts`): `MeasureScreen`
+- `automation` (`src/renderer/features/automation/index.ts`): `ActionWizardScreen` (batch step composer + execution via `pro.runAutomation`)
+- `accessibility` (`src/renderer/features/accessibility/index.ts`): `AccessibilityScreen` (PDF/UA audit, language/alt-text, reading-order reordering & auto-tagging)
+- `preflight` (`src/renderer/features/preflight/index.ts`): `PreflightScreen` (PDF/A-2b, PDF/X-4, PDF/E-1, PDF/UA-1 validate & auto-fix)
+- `print` (`src/renderer/features/print/index.ts`): `PrintProductionScreen` (CMYK plate toggles, Trim/Bleed box inspection, crop marks, overprint, press PDF export)
+- `measure` (`src/renderer/features/measure/index.ts`): `MeasureScreen`, `CalibratedMeasureTool` (`calibratedMeasureTool` implementing `IMeasureTool` for distance, perimeter, Shoelace area)
 - `command-palette` (`src/renderer/features/command-palette/index.ts`): `CommandPalette`
 - `flashcards` (`src/renderer/features/flashcards/index.ts`): `FlashcardsScreen`
 - `versions` (`src/renderer/features/versions/index.ts`): `VersionHistoryScreen`

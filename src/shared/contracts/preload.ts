@@ -5,6 +5,7 @@ import type {
   IAppError,
   ICompareReport,
   IDocumentRecord,
+  IPreflightReport,
   ISignatureRecord,
   Result,
   ThemePreference,
@@ -51,11 +52,17 @@ import type {
   SignDocumentInput,
 } from './securityForms.contract';
 import type {
+  AccessibilityAuditInput,
+  AccessibilityFixInput,
   AiAskInput,
   AiAskResultPayload,
   AiIndexInput,
   AiIndexResultPayload,
   CompareDocumentsInput,
+  PreflightInput,
+  PrintExportPressInput,
+  PrintInspectInput,
+  RunAutomationInput,
 } from './proAi.contract';
 import type { ThemeStatePayload } from './theme.contract';
 
@@ -177,5 +184,61 @@ export interface IPdfStudioApi {
   readonly ai: {
     indexDocument(input: AiIndexInput): Promise<Result<AiIndexResultPayload, IAppError>>;
     ask(input: AiAskInput): Promise<Result<AiAskResultPayload, IAppError>>;
+  };
+  readonly pro: {
+    preflightValidate(input: PreflightInput): Promise<Result<IPreflightReport, IAppError>>;
+    preflightAutoFix(
+      input: PreflightInput,
+    ): Promise<Result<{ readonly report: IPreflightReport; readonly outputPath: string }, IAppError>>;
+    auditAccessibility(input: AccessibilityAuditInput): Promise<
+      Result<
+        {
+          readonly tagged: boolean;
+          readonly language: string | null;
+          readonly hasTitle: boolean;
+          readonly imageCount: number;
+          readonly missingAltCount: number;
+          readonly readingOrder: readonly string[];
+          readonly issues: readonly {
+            readonly id: string;
+            readonly label: string;
+            readonly description: string;
+            readonly status: 'done' | 'error';
+          }[];
+        },
+        IAppError
+      >
+    >;
+    fixAccessibility(input: AccessibilityFixInput): Promise<Result<string, IAppError>>;
+    inspectPrint(input: PrintInspectInput): Promise<
+      Result<
+        {
+          readonly pageCount: number;
+          readonly trimWidthIn: number;
+          readonly trimHeightIn: number;
+          readonly bleedIn: number;
+          readonly hasTrimBox: boolean;
+          readonly hasBleedBox: boolean;
+          readonly colorSpaces: readonly string[];
+          readonly hasOverprint: boolean;
+        },
+        IAppError
+      >
+    >;
+    exportPressPdf(input: PrintExportPressInput): Promise<Result<string, IAppError>>;
+    runAutomation(input: RunAutomationInput): Promise<
+      Result<
+        {
+          readonly outputPath: string;
+          readonly executedSteps: readonly {
+            readonly stepId: string;
+            readonly label: string;
+            readonly ok: boolean;
+            readonly message: string;
+          }[];
+        },
+        IAppError
+      >
+    >;
   };
 }

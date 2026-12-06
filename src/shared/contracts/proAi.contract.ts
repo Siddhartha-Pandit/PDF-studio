@@ -10,12 +10,45 @@ export const CompareDocumentsInputSchema = z.object({
 
 export const PreflightInputSchema = z.object({
   documentId: z.string().min(1),
+  filePath: z.string().min(1),
   standard: z.enum(['pdfa-2b', 'pdfx-4', 'pdfe-1', 'pdfua-1']),
+  outputPath: z.string().min(1).optional(),
+});
+
+export const AccessibilityAuditInputSchema = z.object({
+  documentId: z.string().min(1),
+  filePath: z.string().min(1),
+});
+
+export const AccessibilityFixInputSchema = z.object({
+  documentId: z.string().min(1),
+  filePath: z.string().min(1),
+  language: z.string().min(2).default('en-US'),
+  title: z.string().optional(),
+  figureAltText: z.string().optional(),
+  readingOrder: z.array(z.string()).optional(),
+  outputPath: z.string().min(1).optional(),
+});
+
+export const PrintInspectInputSchema = z.object({
+  documentId: z.string().min(1),
+  filePath: z.string().min(1),
+});
+
+export const PrintExportPressInputSchema = z.object({
+  documentId: z.string().min(1),
+  filePath: z.string().min(1),
+  bleedPt: z.number().min(0).max(72).default(9),
+  addCropMarks: z.boolean().default(true),
+  enableOverprint: z.boolean().default(false),
+  outputPath: z.string().min(1),
 });
 
 export const RunAutomationInputSchema = z.object({
   documentId: z.string().min(1),
+  filePath: z.string().min(1),
   stepIds: z.array(z.string().min(1)).min(1),
+  outputPath: z.string().min(1).optional(),
 });
 
 export const AiDocumentRefSchema = z.object({
@@ -82,6 +115,11 @@ export const UpdateSettingsInputSchema = z.object({
 
 export type CompareDocumentsInput = z.infer<typeof CompareDocumentsInputSchema>;
 export type PreflightInput = z.infer<typeof PreflightInputSchema>;
+export type AccessibilityAuditInput = z.infer<typeof AccessibilityAuditInputSchema>;
+export type AccessibilityFixInput = z.infer<typeof AccessibilityFixInputSchema>;
+export type PrintInspectInput = z.infer<typeof PrintInspectInputSchema>;
+export type PrintExportPressInput = z.infer<typeof PrintExportPressInputSchema>;
+export type RunAutomationInput = z.infer<typeof RunAutomationInputSchema>;
 export type AiDocumentRefInput = z.infer<typeof AiDocumentRefSchema>;
 export type AiIndexInput = z.infer<typeof AiIndexInputSchema>;
 export type AiIndexResultPayload = z.infer<typeof AiIndexResultSchema>;

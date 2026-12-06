@@ -132,6 +132,8 @@ export {
   type SignDocumentInput,
 } from './securityForms.contract';
 export {
+  AccessibilityAuditInputSchema,
+  AccessibilityFixInputSchema,
   AiAskInputSchema,
   AiAskResultSchema,
   AiCitationPayloadSchema,
@@ -140,9 +142,13 @@ export {
   AiIndexResultSchema,
   CompareDocumentsInputSchema,
   PreflightInputSchema,
+  PrintExportPressInputSchema,
+  PrintInspectInputSchema,
   RunAutomationInputSchema,
   TogglePluginInputSchema,
   UpdateSettingsInputSchema,
+  type AccessibilityAuditInput,
+  type AccessibilityFixInput,
   type AiAskInput,
   type AiAskResultPayload,
   type AiDocumentRefInput,
@@ -150,6 +156,9 @@ export {
   type AiIndexResultPayload,
   type CompareDocumentsInput,
   type PreflightInput,
+  type PrintExportPressInput,
+  type PrintInspectInput,
+  type RunAutomationInput,
   type UpdateSettingsInput,
 } from './proAi.contract';
 export { type IPdfStudioApi } from './preload';

@@ -2,14 +2,19 @@ import { app } from 'electron';
 import type { AiProviderRegistry, IDocumentRepository, ISettingsStore } from '@shared/domain';
 import { FileDocumentRepository } from '@main/db/documentRepository';
 import { WorkerManager } from '@main/workers/workerManager';
+import { ActionWizardService } from './actionWizardService';
 import { AiPipelineService } from './aiPipelineService';
 import { createDefaultAiProviderRegistry } from './aiProviders';
+import { ConvertExportService } from './convertExportService';
 import { DocumentFileService } from './documentFileService';
 import { LocalEmbeddingStore } from './localEmbeddingStore';
+import { OcrJobService } from './ocrService';
 import { PdfAnnotationService } from './pdfAnnotationService';
 import { PdfCompareService } from './pdfCompareService';
 import { PdfEditingService } from './pdfEditingService';
 import { PdfFormService } from './pdfFormService';
+import { PdfPreflightService } from './pdfPreflightService';
+import { PdfProToolsService } from './pdfProToolsService';
 import { PdfSecurityService } from './pdfSecurityService';
 import { PdfSignatureService } from './pdfSignatureService';
 import { JsonSettingsStore } from './settingsStore';
@@ -32,6 +37,9 @@ export interface IMainContainer {
   readonly embeddingStore: LocalEmbeddingStore;
   readonly aiProviderRegistry: AiProviderRegistry;
   readonly aiPipelineService: AiPipelineService;
+  readonly pdfPreflightService: PdfPreflightService;
+  readonly pdfProToolsService: PdfProToolsService;
+  readonly actionWizardService: ActionWizardService;
 }
 
 /**
@@ -54,6 +62,19 @@ export function createMainContainer(): IMainContainer {
   const embeddingStore = new LocalEmbeddingStore(userDataDir);
   const aiProviderRegistry = createDefaultAiProviderRegistry();
   const aiPipelineService = new AiPipelineService(embeddingStore, aiProviderRegistry);
+  const ocrJobService = new OcrJobService();
+  const convertExportService = new ConvertExportService();
+  const pdfPreflightService = new PdfPreflightService();
+  const pdfProToolsService = new PdfProToolsService();
+  const actionWizardService = new ActionWizardService({
+    ocrJobService,
+    convertExportService,
+    pdfEditingService,
+    pdfFormService,
+    pdfSecurityService,
+    pdfPreflightService,
+    pdfProToolsService,
+  });
 
   return {
     settingsStore,
@@ -71,5 +92,8 @@ export function createMainContainer(): IMainContainer {
     embeddingStore,
     aiProviderRegistry,
     aiPipelineService,
+    pdfPreflightService,
+    pdfProToolsService,
+    actionWizardService,
   };
 }

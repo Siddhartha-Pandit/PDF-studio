@@ -170,6 +170,15 @@ const pdfStudioApi: IPdfStudioApi = {
     indexDocument: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_INDEX_DOCUMENT, input),
     ask: (input) => ipcRenderer.invoke(IPC_CHANNELS.AI_ASK, input),
   },
+  pro: {
+    preflightValidate: (input) => ipcRenderer.invoke(IPC_CHANNELS.PREFLIGHT_VALIDATE, input),
+    preflightAutoFix: (input) => ipcRenderer.invoke(IPC_CHANNELS.PREFLIGHT_AUTOFIX, input),
+    auditAccessibility: (input) => ipcRenderer.invoke(IPC_CHANNELS.ACCESSIBILITY_AUDIT, input),
+    fixAccessibility: (input) => ipcRenderer.invoke(IPC_CHANNELS.ACCESSIBILITY_FIX, input),
+    inspectPrint: (input) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_INSPECT, input),
+    exportPressPdf: (input) => ipcRenderer.invoke(IPC_CHANNELS.PRINT_EXPORT_PRESS, input),
+    runAutomation: (input) => ipcRenderer.invoke(IPC_CHANNELS.AUTOMATION_RUN, input),
+  },
 };
 
 contextBridge.exposeInMainWorld('pdfStudio', pdfStudioApi);

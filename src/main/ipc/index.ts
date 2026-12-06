@@ -6,6 +6,7 @@ import { registerCompareIpc } from './compare.ipc';
 import { registerDocumentIpc } from './document.ipc';
 import { registerEditingIpc } from './editing.ipc';
 import { registerFormsIpc } from './forms.ipc';
+import { registerProIpc } from './pro.ipc';
 import { registerSecurityIpc } from './security.ipc';
 import { registerThemeIpc } from './theme.ipc';
 import { registerWorkersIpc } from './workers.ipc';
@@ -27,6 +28,11 @@ export function registerAllIpc(
     registerCompareIpc(container.pdfCompareService),
     registerEditingIpc(container.pdfEditingService),
     registerFormsIpc(container.pdfFormService),
+    registerProIpc({
+      pdfPreflightService: container.pdfPreflightService,
+      pdfProToolsService: container.pdfProToolsService,
+      actionWizardService: container.actionWizardService,
+    }),
     registerSecurityIpc({
       signatureService: container.pdfSignatureService,
       securityService: container.pdfSecurityService,

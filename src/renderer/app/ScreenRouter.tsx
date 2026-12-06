@@ -263,13 +263,52 @@ export function ScreenRouter({
     case 'portfolio':
       return <PortfolioScreen onBack={backToViewer} />;
     case 'action-wizard':
-      return <ActionWizardScreen registry={toolRegistry} onBack={backToViewer} />;
+      return (
+        <ActionWizardScreen
+          registry={toolRegistry}
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onOpenOutputFile={async (filePath) => {
+            onNavigate('viewer');
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'accessibility':
-      return <AccessibilityScreen onBack={backToViewer} />;
+      return (
+        <AccessibilityScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'preflight':
-      return <PreflightScreen onBack={backToViewer} />;
+      return (
+        <PreflightScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onReloadFilePath={async (filePath) => {
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'print':
-      return <PrintProductionScreen onBack={backToViewer} />;
+      return (
+        <PrintProductionScreen
+          activeTab={activeTab}
+          isRealPdf={isRealPdf}
+          onOpenOutputFile={async (filePath) => {
+            onNavigate('viewer');
+            await openFilePath(filePath);
+          }}
+          onBack={backToViewer}
+        />
+      );
     case 'measure':
       return <MeasureScreen onBack={backToViewer} />;
     case 'flashcards':
