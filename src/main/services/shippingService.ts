@@ -74,8 +74,9 @@ export class ShippingService {
       crashLogCount = 0;
     }
 
+    const appVersion = typeof app?.getVersion === 'function' ? app.getVersion() : '0.1.0';
     return ok({
-      appVersion: app.getVersion(),
+      appVersion,
       electronVersion: process.versions.electron ?? 'unknown',
       platform: process.platform,
       dbEngine: 'sqlite',
@@ -85,8 +86,9 @@ export class ShippingService {
   }
 
   public async checkForUpdates(feedUrl?: string): Promise<Result<IUpdateCheckResult, IAppError>> {
-    const currentVersion = app.getVersion();
-    if (!app.isPackaged && !feedUrl) {
+    const currentVersion = typeof app?.getVersion === 'function' ? app.getVersion() : '0.1.0';
+    const isPackaged = typeof app?.isPackaged === 'boolean' ? app.isPackaged : false;
+    if (!isPackaged && !feedUrl) {
       return ok({
         currentVersion,
         status: 'dev-mode',

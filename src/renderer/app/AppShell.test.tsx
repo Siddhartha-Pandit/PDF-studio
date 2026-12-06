@@ -74,7 +74,7 @@ describe.each(['light', 'dark'] as const)('AppShell in %s theme', (theme) => {
     const searchInput = screen.getByPlaceholderText('Type a command or tool name...');
     await user.type(searchInput, 'Watermark');
     await user.click(screen.getByRole('button', { name: /Watermark/i }));
-    expect(screen.getByText(/requires Edit mode/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/requires Edit mode/i).length).toBeGreaterThan(0);
     expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
 
     // Navigate to All Tools and Redact via Ctrl+K

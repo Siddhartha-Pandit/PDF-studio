@@ -121,7 +121,7 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `viewer` (`src/renderer/features/viewer/index.ts`): `DocumentTabs`, `ViewerCanvas`, `PdfPageView`, `PdfThumbnailItem`, `ViewerSidebarContent`, `ViewerStatusBar`, `ReadAloudBar`, `pdfjsEngine` (`PdfjsEngine`), `useViewerStore`, `mockDocumentService`
 - `annotations` (`src/renderer/features/annotations/index.ts`): `PdfAnnotationOverlay`, `SelectionFloatingToolbar`, `AnnotationToolbar`, `AnnotationsSidebarPanel`, `CommentsPanel` (threaded replies, resolve/reopen, live BroadcastChannel CRDT sync), `AnnotationExportDialog`, `formatDynamicStampLabel` (`STAMP_PRESETS`), `BroadcastReviewSyncProvider`, `screenPointToPdfPoint`, `pdfPointToScreenPoint`, `screenRectToPdfRect`, `pdfRectToScreenRect`, `domSelectionToScreenRects`, `useAnnotationStore`, `mockAnnotationService`
 - `editing` (`src/renderer/features/editing/index.ts`): `EditToolbar`, `EditToolInspector`, `PdfEditOverlay`, `PropertiesPanel`, `useEditingStore`, `createContentEditCommand`
-- `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover`, `mockLookupService`
+- `lookup` (`src/renderer/features/lookup/index.ts`): `LookupPopover` (live dictionary API + offline glossary/translation via `extras.lookup`), `mockLookupService`
 - `ai` (`src/renderer/features/ai/index.ts`): `AiAssistantPanel` (indexing, multi-doc chat, Summarize, Outline, Audio Overview + Web Speech playback, clickable page + bbox citations), `useAiStore`, `mockAiAssistantService`
 - `tools` (`src/renderer/features/tools/index.ts`): `AllToolsScreen` (rendered from `ToolRegistry`)
 - `library` (`src/renderer/features/library/index.ts`): `LibraryScreen`
@@ -131,19 +131,6 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `forms` (`src/renderer/features/forms/index.ts`): `FormBuilderScreen` (AcroForm list/add/fill/delete/flatten via `PdfFormService`), `PdfFormOverlay` (interactive in-viewer AcroForm field overlay)
 - `signatures` (`src/renderer/features/signatures/index.ts`): `FillSignScreen` (Visual signature pad + typed signature + X.509 incremental save with placement & existing signature-field binding), `RequestSignaturesScreen`
 
----
-
-## 7. Main Process Services & IPC Modules (`src/main/`)
-
-- `PdfFormService` (`src/main/services/pdfFormService.ts`) + `forms.ipc.ts`: AcroForm field discovery, filling, creation (`text`, `checkbox`, `radio`, `dropdown`, `date`, `signature`), deletion (`deleteField`), and flattening via `pdf-lib`.
-- `PdfSignatureService` (`src/main/services/pdfSignatureService.ts`) + `security.ipc.ts`: Visual signature placement (`applyVisualSignature`), X.509 PKCS#7 detached certificate signing with true PDF incremental updates (`signDocument`, supporting new or existing `fieldName`), PFX/P12 loading via `node-forge`, and signature hash verification (`listSignatures`).
-- `PdfSecurityService` (`src/main/services/pdfSecurityService.ts`) + `security.ipc.ts`: Security inspection (`inspectSecurity`), AES-256 & 128-bit encryption/decryption (`@pdfsmaller/pdf-encrypt`, `@pdfsmaller/pdf-decrypt`), true content-stream/image redaction (`redactDocument`), metadata/JavaScript/AcroForm-action/embedded-file/OCG sanitization (`sanitizeDocument`), and Bates numbering (`applyBatesNumbering`).
-- `PdfPreflightService` (`src/main/services/pdfPreflightService.ts`) + `pro.ipc.ts`: `IPreflightValidator` compliance validation & auto-fix for `pdfa-2b`, `pdfx-4`, `pdfe-1`, `pdfua-1` (XMP metadata, OutputIntents, TrimBox/BleedBox, MarkInfo/Lang, JS stripping).
-- `PdfProToolsService` (`src/main/services/pdfProToolsService.ts`) + `pro.ipc.ts`: PDF/UA accessibility audit & tagging (`auditAccessibility`, `fixAccessibility` with `/StructTreeRoot`, `/Alt`, `/Lang`, reading order) and print production box/colorspace inspection & press-ready export (`inspectPrint`, `exportPressPdf` with bleed/crop marks/overprint).
-- `ActionWizardService` (`src/main/services/actionWizardService.ts`) + `pro.ipc.ts`: Built-in `IActionStep` handlers registered in `ActionStepRegistry` (`convert.ocr`, `pro.preflight`, `convert.optimize`, `protect.sanitize`, `protect.bates`, `edit.watermark`, `pro.accessibility`, `forms.flatten`) with sequential batch execution (`automation:runAction`).
-- `AiPipelineService` (`src/main/services/aiPipelineService.ts`) + `LocalEmbeddingStore` (`src/main/services/localEmbeddingStore.ts`) + `aiProviders.ts` + `ai.ipc.ts`: PDF text+bbox chunking (~350 tokens with overlap), local vector persistence (`IEmbeddingStore`), Ollama & cloud (`OpenAI` / `Anthropic` / `Gemini`) `IAiProvider` adapters via `AiProviderRegistry`, grounded fallback RAG, summaries, outlines, multi-doc chat, and audio overview scripts (`ai:indexDocument`, `ai:ask`).
-- `PdfCompareService` (`src/main/services/pdfCompareService.ts`) + `compare.ipc.ts`: `IComparer` real per-page PDF.js text extraction + LCS line diffing + SHA-256 content-stream structural comparison (`compare:run`, `compare:pickPdf`).
-- `pdfFileHelpers.ts` (`src/main/utils/pdfFileHelpers.ts`): `toUint8Array`, `atomicWriteBytes`, `parsePageRange`, `decodePdfString`, `readNumberArray`.
 - `ocr` (`src/renderer/features/ocr/index.ts`): `OcrScreen`
 - `convert` (`src/renderer/features/convert/index.ts`): `ConvertToPdfScreen`, `OptimizeScreen`, `ExportScreen`, `WebCaptureScreen`, `PortfolioScreen`, `renderTabPagesToPng`
 - `automation` (`src/renderer/features/automation/index.ts`): `ActionWizardScreen` (batch step composer + execution via `pro.runAutomation`)
@@ -152,7 +139,25 @@ All feature modules expose their public API strictly through `index.ts` and cons
 - `print` (`src/renderer/features/print/index.ts`): `PrintProductionScreen` (CMYK plate toggles, Trim/Bleed box inspection, crop marks, overprint, press PDF export)
 - `measure` (`src/renderer/features/measure/index.ts`): `MeasureScreen`, `CalibratedMeasureTool` (`calibratedMeasureTool` implementing `IMeasureTool` for distance, perimeter, Shoelace area)
 - `command-palette` (`src/renderer/features/command-palette/index.ts`): `CommandPalette`
-- `flashcards` (`src/renderer/features/flashcards/index.ts`): `FlashcardsScreen`
-- `versions` (`src/renderer/features/versions/index.ts`): `VersionHistoryScreen`
-- `plugins` (`src/renderer/features/plugins/index.ts`): `PluginManagerScreen`
-- `settings` (`src/renderer/features/settings/index.ts`): `SettingsScreen`
+- `flashcards` (`src/renderer/features/flashcards/index.ts`): `FlashcardsScreen` (live highlight-to-flashcard deck + SQLite persistence), `ScholarToolsScreen` (BibTeX/APA/MLA Citations, Table-to-CSV export, Math OCR to LaTeX)
+- `versions` (`src/renderer/features/versions/index.ts`): `VersionHistoryScreen` (create/list/restore immutable PDF version snapshots via `extras`)
+- `plugins` (`src/renderer/features/plugins/index.ts`): `PluginManagerScreen` (runtime plugins discovery, permission badges, enable/disable via `PluginHostService`)
+- `settings` (`src/renderer/features/settings/index.ts`): `SettingsScreen` (Appearance, AI Providers, Auto-Updater & Crash Diagnostics)
+
+---
+
+## 7. Main Process Services & IPC Modules (`src/main/`)
+
+- `SqliteDocumentRepository` (`src/main/db/sqliteRepository.ts`) + `FileDocumentRepository` (`src/main/db/fileRepository.ts`): WAL-mode `node:sqlite` (`DatabaseSync`) storage implementing `IDocumentRepository` (`documents`, `versions`, `flashcards`, `plugins`, `schema_migrations`), including automatic migration from legacy `library.json`.
+- `PdfFormService` (`src/main/services/pdfFormService.ts`) + `forms.ipc.ts`: AcroForm field discovery, filling, creation (`text`, `checkbox`, `radio`, `dropdown`, `date`, `signature`), deletion (`deleteField`), and flattening via `pdf-lib`.
+- `PdfSignatureService` (`src/main/services/pdfSignatureService.ts`) + `security.ipc.ts`: Visual signature placement (`applyVisualSignature`), X.509 PKCS#7 detached certificate signing with true PDF incremental updates (`signDocument`, supporting new or existing `fieldName`), PFX/P12 loading via `node-forge`, and signature hash verification (`listSignatures`).
+- `PdfSecurityService` (`src/main/services/pdfSecurityService.ts`) + `security.ipc.ts`: Security inspection (`inspectSecurity`), AES-256 & 128-bit encryption/decryption (`@pdfsmaller/pdf-encrypt`, `@pdfsmaller/pdf-decrypt`), true content-stream/image redaction (`redactDocument`), metadata/JavaScript/AcroForm-action/embedded-file/OCG sanitization (`sanitizeDocument`), and Bates numbering (`applyBatesNumbering`).
+- `PdfPreflightService` (`src/main/services/pdfPreflightService.ts`) + `pro.ipc.ts`: `IPreflightValidator` compliance validation & auto-fix for `pdfa-2b`, `pdfx-4`, `pdfe-1`, `pdfua-1` (XMP metadata, OutputIntents, TrimBox/BleedBox, MarkInfo/Lang, JS stripping).
+- `PdfProToolsService` (`src/main/services/pdfProToolsService.ts`) + `pro.ipc.ts`: PDF/UA accessibility audit & tagging (`auditAccessibility`, `fixAccessibility` with `/StructTreeRoot`, `/Alt`, `/Lang`, reading order) and print production box/colorspace inspection & press-ready export (`inspectPrint`, `exportPressPdf` with bleed/crop marks/overprint).
+- `ActionWizardService` (`src/main/services/actionWizardService.ts`) + `pro.ipc.ts`: Built-in `IActionStep` handlers registered in `ActionStepRegistry` (`convert.ocr`, `pro.preflight`, `convert.optimize`, `protect.sanitize`, `protect.bates`, `edit.watermark`, `pro.accessibility`, `forms.flatten`) with sequential batch execution (`automation:runAction`).
+- `AiPipelineService` (`src/main/services/aiPipelineService.ts`) + `LocalEmbeddingStore` (`src/main/services/localEmbeddingStore.ts`) + `aiProviders.ts` + `ai.ipc.ts`: PDF text+bbox chunking (~350 tokens with overlap), local vector persistence (`IEmbeddingStore`), Ollama & cloud (`OpenAI` / `Anthropic` / `Gemini`) `IAiProvider` adapters via `AiProviderRegistry`, grounded fallback RAG, summaries, outlines, multi-doc chat, and audio overview scripts (`ai:indexDocument`, `ai:ask`).
+- `PdfCompareService` (`src/main/services/pdfCompareService.ts`) + `compare.ipc.ts`: `IComparer` real per-page PDF.js text extraction + LCS line diffing + SHA-256 content-stream structural comparison (`compare:run`, `compare:pickPdf`).
+- `PdfExtrasService` (`src/main/services/pdfExtrasService.ts`) + `extras.ipc.ts`: Live dictionary/glossary lookup, BibTeX/APA/MLA citation export with DOI detection, PDF table-to-CSV extraction, math notation to LaTeX (`convertMathTextToLatex`), flashcards CRUD, and immutable version snapshot create/restore.
+- `PluginHostService` (`src/main/services/pluginHostService.ts`) + `extras.ipc.ts`: Built-in `IPlugin` registry + user plugins from `userData/plugins/` loaded inside isolated `node:vm` contexts with permission-checked `IPluginContext`.
+- `ShippingService` (`src/main/services/shippingService.ts`) + `extras.ipc.ts`: Electron `crashReporter` setup, uncaught exception/rejection crash logs in `userData/crashes/`, diagnostics inspection (`app:getDiagnostics`), and auto-update checks (`app:checkUpdates`).
+- `pdfFileHelpers.ts` (`src/main/utils/pdfFileHelpers.ts`): `toUint8Array`, `atomicWriteBytes`, `parsePageRange`, `decodePdfString`, `readNumberArray`.

@@ -12,10 +12,10 @@
 ## 1. Current Status Overview
 
 ### Progress Summary (Done vs Pending)
-- **Overall Roadmap (13 milestones: Prompts 0–2 + Phases 1–10):** **12 Done (~92%)** | **1 Pending (~8%)**
-- **Implementation Phases (Phases 1–10):** **9 of 10 Done (90%)** | **1 of 10 Pending (10%)**
-- **Done:** Prompt 0 (Bootstrap & Design System), Prompt 1 (All UI Screens), Prompt 2 (Architecture & Contracts), Phase 1 (Viewer), Phase 2 (Read-Mode Annotations & Save), Phase 3 (ModeController & Shared Undo/Redo), Phase 4 (Edit Mode & Organize/Merge/Split/Extract), Phase 5 (OCR, Convert, Export, Compress, Web Capture Workers), Phase 6 (Forms, Signatures & Security), Phase 7 (Review & Compare), Phase 8 (AI Pipeline), Phase 9 (Pro Tools)
-- **Pending:** Phase 10 (Extras, SQLite & Shipping)
+- **Overall Roadmap (13 milestones: Prompts 0–2 + Phases 1–10):** **13 Done (100%)** | **0 Pending (0%)**
+- **Implementation Phases (Phases 1–10):** **10 of 10 Done (100%)** | **0 of 10 Pending (0%)**
+- **Done:** Prompt 0 (Bootstrap & Design System), Prompt 1 (All UI Screens), Prompt 2 (Architecture & Contracts), Phase 1 (Viewer), Phase 2 (Read-Mode Annotations & Save), Phase 3 (ModeController & Shared Undo/Redo), Phase 4 (Edit Mode & Organize/Merge/Split/Extract), Phase 5 (OCR, Convert, Export, Compress, Web Capture Workers), Phase 6 (Forms, Signatures & Security), Phase 7 (Review & Compare), Phase 8 (AI Pipeline), Phase 9 (Pro Tools), Phase 10 (Extras, SQLite & Shipping)
+- **Pending:** None (full roadmap complete)
 
 | Milestone | Scope | Status | Verification |
 |---|---|---|---|
@@ -31,22 +31,22 @@
 | **Phase 7** | Review: comment threads (`replies` + `status` persisted in PDF `/Annots`), dynamic stamps (`DYNAMIC:*` author/timestamp presets), compare (`PdfCompareService` text LCS + structural diff + HTML5 Canvas RGBA pixel diff in `CompareScreen`), optional real-time review (`BroadcastReviewSyncProvider` CRDT merge behind `IReviewSyncProvider`) | **Done** | Tested (`pdfCompareService.test.ts`, `pdfAnnotationService.test.ts`, `reviewAndCompare.test.tsx`) |
 | **Phase 8** | AI: extraction -> chunking -> local embeddings (`LocalEmbeddingStore` / `IEmbeddingStore`), Q&A with page + bbox citations (`AiAssistantPanel` + canvas highlight), summaries, outlines, multi-doc chat, audio overview + Web Speech playback; Ollama & cloud (`OpenAI`/`Anthropic`/`Gemini`) `IAiProvider` via `AiProviderRegistry` | **Done** | Tested (`aiPipelineService.test.ts`, `aiAssistant.test.tsx`) |
 | **Phase 9** | Pro tools: Action Wizard execution (`ActionWizardService` / `IActionStep` in `ActionStepRegistry`), accessibility checker + PDF/UA tagging + reading order (`PdfProToolsService`), PDF/A-X-E-UA preflight (`PdfPreflightService` / `IPreflightValidator`), print production (`inspectPrint` + `exportPressPdf`), and calibrated measurement (`CalibratedMeasureTool` / `IMeasureTool`) | **Done** | Tested (`proToolsService.test.ts`, `proTools.test.tsx`) |
-| **Phase 10** | Extras + shipping: SQLite (`better-sqlite3`) migration for `FileDocumentRepository`, live flashcards/lookup/citations/table-to-CSV/math-OCR, version history snapshots, plugin sandbox (`IPlugin`), auto-update, crash reporting, code signing, installers (`electron-builder`), Playwright Electron E2E | **Pending** | UI screens scaffolded in `features/flashcards`, `lookup`, `versions`, `plugins`, `settings` |
+| **Phase 10** | Extras + shipping: SQLite (`node:sqlite` WAL `DatabaseSync`) migration (`SqliteDocumentRepository` migrating `library.json`), live flashcards/lookup/citations/table-to-CSV/math-OCR (`PdfExtrasService` + `ScholarToolsScreen`), version history snapshots, sandboxed plugin host (`PluginHostService` via `node:vm`), crash reporting & auto-update (`ShippingService`), `electron-builder.yml` installers & code-signing config, core flows E2E suite + Playwright Electron runner | **Done** | Tested (`phase10Extras.test.ts`, `coreFlows.e2e.test.ts`, `phase10Extras.test.tsx`) |
 
 ---
 
-## 2. Verified Baseline (As of Phase 9 Completion)
+## 2. Verified Baseline (As of Phase 10 Completion)
 
-All commands ran and exited with code `0` after the final Phase 9 edit:
+All commands ran and exited with code `0` after the final Phase 10 edit:
 - `npm run typecheck` (`tsc --noEmit`): **0 errors**
 - `npm run lint` (`eslint .`): **0 errors, 0 warnings**
-- `npm test` (`vitest run`): **25 test files, 81 tests passed**
+- `npm test` (`vitest run`): **28 test files, 89 tests passed**
 - `npm run build` (`electron-vite build`):
-  - `out/main/index.js`
-  - `out/main/workers/ocrWorker.js`
-  - `out/main/workers/convertWorker.js`
-  - `out/preload/index.js`
-  - `out/renderer/index.html` + `out/renderer/assets/pdf.worker.min-*.mjs`
+  - `out/main/index.js` (`250.56 kB`)
+  - `out/main/workers/ocrWorker.js` (`0.67 kB`)
+  - `out/main/workers/convertWorker.js` (`1.02 kB`)
+  - `out/preload/index.js` (`30.60 kB`)
+  - `out/renderer/index.html` (`0.42 kB`) + `out/renderer/assets/pdf.worker.min-CIqJB0yW.mjs` (`1,271.91 kB`) + `out/renderer/assets/index-BmgW0rfV.css` (`37.25 kB`) + `out/renderer/assets/index-BfA0Nikw.js` (`2,142.33 kB`)
 
 ---
 
@@ -71,9 +71,12 @@ All commands ran and exited with code `0` after the final Phase 9 edit:
 - [services/pdfPreflightService.ts](src/main/services/pdfPreflightService.ts): `IPreflightValidator` PDF/A-2b, PDF/X-4, PDF/E-1, PDF/UA-1 compliance validation and auto-fix.
 - [services/pdfProToolsService.ts](src/main/services/pdfProToolsService.ts): PDF/UA accessibility audit & structure tagging + print production box/colorspace inspection and press PDF export.
 - [services/actionWizardService.ts](src/main/services/actionWizardService.ts): `ActionStepRegistry` batch step execution (`pro.preflight`, `protect.sanitize`, `protect.bates`, `convert.optimize`, `edit.watermark`, `pro.accessibility`, `forms.flatten`, `convert.ocr`).
+- [services/pdfExtrasService.ts](src/main/services/pdfExtrasService.ts): Live dictionary API + offline glossary/translations (`lookupTerm`), BibTeX/APA/MLA citations, `pdfjs-dist` table-to-CSV export, `convertMathTextToLatex`, flashcards CRUD, and immutable version snapshot create/restore.
+- [services/pluginHostService.ts](src/main/services/pluginHostService.ts): Built-in `IPlugin` registry + user plugins from `userData/plugins/*.json|.js` isolated inside `node:vm` contexts with permission-checked `IPluginContext`.
+- [services/shippingService.ts](src/main/services/shippingService.ts): Electron `crashReporter`, local `userData/crashes/*.log` uncaught error logging, diagnostics report, and auto-update feed check.
 - [workers/workerManager.ts](src/main/workers/workerManager.ts): Supervises `utilityProcess.fork` workers (`ocr.worker.ts`, `convert.worker.ts`), streams `worker:progress`, handles `worker:cancel`.
-- [db/documentRepository.ts](src/main/db/documentRepository.ts): Atomic JSON `IDocumentRepository` (`userData/library.json`) — ready to swap for `better-sqlite3` in Phase 10.
-- [ipc/](src/main/ipc/): `theme.ipc.ts`, `app.ipc.ts`, `document.ipc.ts`, `annotation.ipc.ts`, `ai.ipc.ts`, `compare.ipc.ts`, `editing.ipc.ts`, `forms.ipc.ts`, `pro.ipc.ts`, `security.ipc.ts`, `workers.ipc.ts`.
+- [db/sqliteRepository.ts](src/main/db/sqliteRepository.ts) & [db/documentRepository.ts](src/main/db/documentRepository.ts): WAL-mode `node:sqlite` `DatabaseSync` `IDocumentRepository` (`documents`, `versions`, `flashcards`, `plugins`, `schema_migrations`) with automatic one-time migration from `userData/library.json`.
+- [ipc/](src/main/ipc/): `theme.ipc.ts`, `app.ipc.ts`, `document.ipc.ts`, `annotation.ipc.ts`, `ai.ipc.ts`, `compare.ipc.ts`, `editing.ipc.ts`, `extras.ipc.ts`, `forms.ipc.ts`, `pro.ipc.ts`, `security.ipc.ts`, `workers.ipc.ts`.
 
 ### Shared (`src/shared/`)
 - [domain/](src/shared/domain/): All 25 segregated interfaces (`IPageRenderer`, `ITextExtractor`, `IAnnotationReader`, `IAnnotationWriter`, `IContentEditor`, `IPageOrganizer`, `IOcrEngine`, `IConverter`, `IExporter`, `IFormEngine`, `ISigner`, `IEncryptor`, `IRedactor`, `ISanitizer`, `IComparer`, `IAiProvider`, `IEmbeddingStore`, `IPreflightValidator`, `IMeasureTool`, `IActionStep`, `IPlugin`, `ICommand`, `IModeController`, `IDocumentRepository`, `ISettingsStore`), `ModeController`, `CommandStack`, `ToolRegistry`, `ShortcutRegistry`, and `BaseRegistry` subclasses.
@@ -89,8 +92,10 @@ All commands ran and exited with code `0` after the final Phase 9 edit:
 - [features/editing/](src/renderer/features/editing/): `PdfEditOverlay.tsx`, `EditToolInspector.tsx`, `EditToolbar.tsx`, `PropertiesPanel.tsx`, `commands.ts`.
 - [features/convert/](src/renderer/features/convert/), [features/ocr/](src/renderer/features/ocr/), [features/organize/](src/renderer/features/organize/): Wired to real Main services & workers.
 - [features/forms/](src/renderer/features/forms/), [features/signatures/](src/renderer/features/signatures/), [features/security/](src/renderer/features/security/): `FormBuilderScreen`, `PdfFormOverlay`, `FillSignScreen`, `RequestSignaturesScreen`, `ProtectScreen`, and `RedactScreen` wired to real Main services & IPC.
-- [features/settings/](src/renderer/features/settings/): `SettingsScreen` (theme, shortcuts, and AI provider / model / endpoint / API key configuration).
+- [features/settings/](src/renderer/features/settings/): `SettingsScreen` (theme, shortcuts, AI provider / model / endpoint / API key configuration, Updates & Diagnostics).
 - [features/automation/](src/renderer/features/automation/), [features/accessibility/](src/renderer/features/accessibility/), [features/preflight/](src/renderer/features/preflight/), [features/print/](src/renderer/features/print/), [features/measure/](src/renderer/features/measure/): Pro tools (`ActionWizardScreen`, `AccessibilityScreen`, `PreflightScreen`, `PrintProductionScreen`, `MeasureScreen` + `CalibratedMeasureTool`) wired to Main Pro services & IPC.
+- [features/flashcards/](src/renderer/features/flashcards/), [features/lookup/](src/renderer/features/lookup/), [features/versions/](src/renderer/features/versions/), [features/plugins/](src/renderer/features/plugins/): `FlashcardsScreen` (live highlight deck + SQLite persistence), `ScholarToolsScreen` (Citations, Table-to-CSV, Math OCR to LaTeX), `LookupPopover`, `VersionHistoryScreen`, and `PluginManagerScreen` wired via `extras` IPC.
+- Packaging & E2E: [electron-builder.yml](electron-builder.yml) (Windows NSIS/portable, macOS DMG/zip notarization hooks, Linux AppImage/deb) & [e2e/playwright.electron.mjs](e2e/playwright.electron.mjs).
 
 ---
 
@@ -105,6 +110,7 @@ All commands ran and exited with code `0` after the final Phase 9 edit:
    - New `utilityProcess` worker entries must be added to `build.rollupOptions.input` in [electron.vite.config.ts](electron.vite.config.ts).
 3. **`pdf-lib` in Vitest (`jsdom` realm)**:
    - Node `fs.readFile()` returns a `Buffer` whose `Uint8Array` prototype differs from `jsdom`'s `Uint8Array`. Always copy/wrap via `new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength)` before passing bytes to `PDFDocument.load(...)` so both Electron Main and Vitest `jsdom` tests work.
-4. **How to Continue (Next Step = Phase 10)**:
-   - Read `PROMPTS.md` -> **Phase 10**: Extras + shipping: SQLite (`better-sqlite3`) migration for `IDocumentRepository` / `IEmbeddingStore`, live flashcards/lookup/citations/table-to-CSV/math-OCR, version history snapshots, plugin sandbox (`IPlugin`), auto-update, crash reporting, code signing, `electron-builder` installers, and Playwright Electron E2E tests.
-   - Update this `progress.md` status table and baseline section after completing Phase 10!
+4. **Packaging & Runtime Commands (All 10 Phases Complete)**:
+   - Run the dev app with `npm run dev`.
+   - Build production bundles and unpacked/installer binaries with `npm run build`, `npm run dist:dir`, or `npm run dist` (configured in [electron-builder.yml](electron-builder.yml); set `CSC_LINK` / `CSC_KEY_PASSWORD` for code signing).
+   - Run full unit + integration + core-flows E2E verification with `npm test` (`src/main/services/coreFlows.e2e.test.ts` + all 28 suites) or launch the Playwright Electron runner (`npm run test:e2e`).

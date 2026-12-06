@@ -95,7 +95,7 @@ export function convertMathTextToLatex(raw: string): string {
   for (const [pattern, replacement] of replacements) {
     out = out.replace(pattern, replacement);
   }
-  return out.replace(/\s+/g, ' ').trim();
+  return out.replace(/\s+/g, ' ').replace(/\s+}/g, '}').trim();
 }
 
 /**
